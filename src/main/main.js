@@ -336,6 +336,8 @@ async function boot() {
     require('./stickies').start({ hub, onChanged: () => win?.webContents.send('changed') });
     try { globalShortcut.register(STICKY_KEY, () => require('./stickies').create()); } catch { /* taken by another app: the tray still has it */ }
   }
+  // Wake-up and bedtime (dayalarms.js): at those times Onyx comes forward with the review open.
+  if (!SMOKE_SHOT) require('./dayalarms').start(store, (a) => { showWindow(); win?.webContents.send('day-alarm', a); });
   if (!SMOKE_SHOT) require('./eyes').start(store); // eye breaks: the 20-20-20 card, and a longer break each hour
   // The blocker: a block list on now closes its apps here and turns its sites away (blocker.js).
   if (!SMOKE_SHOT) {

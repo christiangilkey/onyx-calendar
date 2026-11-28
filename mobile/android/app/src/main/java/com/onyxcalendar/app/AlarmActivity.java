@@ -2,6 +2,7 @@ package com.onyxcalendar.app;
 
 import android.app.Activity;
 import android.app.AlarmManager;
+import android.app.KeyguardManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -10,6 +11,7 @@ import android.content.IntentFilter;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -28,6 +30,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -36,14 +41,37 @@ import java.util.Locale;
  * The Onyx alarm, full screen over the lock screen with the screen woken. The ringing and
  * shaking come from AlarmService; this shows what it is for and the buttons that stop it:
  * Stop, Snooze 5 min, Leaving now. Back does nothing.
+ *
+ * Wake-up and bedtime (1.148.0, dayalarms.js) ring every day at their times: their screen shows
+ * today's plan (from last night's review) or tonight's questions, and turning one off unlocks and
+ * opens that review in Onyx.
  */
 public class AlarmActivity extends Activity {
-    static final String EXTRA_ID = "id", EXTRA_TITLE = "title", EXTRA_START = "start", EXTRA_KIND = "kind";
+    static final String EXTRA_ID = "id", EXTRA_TITLE = "title", EXTRA_START = "start", EXTRA_KIND = "kind", EXTRA_WHY = "why";
+    private static final int GREEN = 0xFF5FD38D;
+
+    /** Wake-up or bedtime: rung every day, its own screen, and it opens the review. */
+    static boolean isDay(String kind) {
+        return "wake".equals(kind) || "sleep".equals(kind);
+    }
+
+    /**
+     * Whether an alarm fills the screen, over the lock screen: always for an alarm proper (an entry set to
+     * Alarm, Hyperfocus's stop, wake-up and bedtime); for "Alarm for everything as it starts", with
+     * Full-screen pop-ups on.
+     */
+    static boolean covers(Context ctx, Intent what) {
+        if (what == null) return false;
+        return LauncherData.coverOn(ctx) || "hyperfocus-stop".equals(what.getStringExtra(EXTRA_ID))
+            || isDay(what.getStringExtra(EXTRA_KIND)) || "alarm".equals(what.getStringExtra(EXTRA_WHY));
+    }
+
+    private boolean opening; // turned off and opening the review: stay until it is open
 
     private final BroadcastReceiver ended = new BroadcastReceiver() {
         @Override
         public void onReceive(Context ctx, Intent intent) {
-            finish();
+            if (!opening) finish();
         }
     };
 
@@ -99,6 +127,7 @@ public class AlarmActivity extends Activity {
     }
 
     private View build(Intent intent) {
+        if (isDay(intent.getStringExtra(EXTRA_KIND))) return buildDay(intent);
         String title = intent.getStringExtra(EXTRA_TITLE);
         long start = intent.getLongExtra(EXTRA_START, System.currentTimeMillis());
         boolean early = start - System.currentTimeMillis() > 60_000;
@@ -138,6 +167,111 @@ public class AlarmActivity extends Activity {
         root.addView(button("Snooze 5 min", 0x33FFFFFF, Color.WHITE, v -> send(AlarmService.ACTION_SNOOZE)));
         root.addView(button("task".equals(intent.getStringExtra(EXTRA_KIND)) ? "Done" : "Leaving now", 0x33FFFFFF, Color.WHITE, v -> send(AlarmService.ACTION_LEAVING)));
         return root;
+    }
+
+    /** The review this alarm opens: the morning's, last night's; bedtime's, tonight's (yesterday's after midnight). */
+    static String reviewDay(String kind) {
+        LocalDate today = LocalDate.now();
+        return "wake".equals(kind) || LocalTime.now().getHour() < 5 ? today.minusDays(1).toString() : today.toString();
+    }
+
+    /** Wake-up and bedtime: the clock, and today's plan or tonight's three questions, and the review one tap away. */
+    private View buildDay(Intent intent) {
+        String kind = intent.getStringExtra(EXTRA_KIND);
+        boolean wake = "wake".equals(kind);
+        String day = reviewDay(kind);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setBackgroundColor(0xFF07080B);
+        root.setPadding(dp(24), dp(72), dp(24), dp(40));
+
+        TextView label = text(wake ? "ONYX  ·  GOOD MORNING" : "ONYX  ·  BEDTIME", 13, OnyxPanel.AMBER, true);
+        label.setLetterSpacing(0.14f);
+        root.addView(label);
+
+        TextClock clock = new TextClock(this);
+        clock.setFormat12Hour("h:mm");
+        clock.setFormat24Hour("H:mm");
+        clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 84);
+        clock.setTextColor(Color.WHITE);
+        clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        clock.setGravity(Gravity.CENTER);
+        root.addView(clock, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // The plan written in that review (LauncherData.fetch keeps yesterday's and today's).
+        String plan = "";
+        try {
+            JSONObject data = LauncherData.cached(this);
+            JSONObject aar = data.optJSONObject("aar");
+            if (aar != null) {
+                JSONObject r = day.equals(data.optString("day")) ? aar.optJSONObject("today")
+                    : day.equals(LocalDate.parse(data.optString("day")).minusDays(1).toString()) ? aar.optJSONObject("yesterday") : null;
+                if (r != null) plan = r.optString("plan", "").trim();
+            }
+        } catch (Exception ignored) {
+            // nothing fetched yet
+        }
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(18), dp(14), dp(18), dp(16));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x1FFFFFFF);
+        bg.setCornerRadius(dp(20));
+        card.setBackground(bg);
+        TextView head = text(wake ? "TODAY'S PLAN" : "TONIGHT'S REVIEW", 12, wake ? GREEN : OnyxPanel.AMBER, true);
+        head.setLetterSpacing(0.1f);
+        card.addView(head);
+        String body = wake
+            ? (plan.isEmpty() ? "No plan was written last night. Turn off to open yesterday's review." : plan)
+            : "What did I do?\nWhat could go better?\nPlan for tomorrow.";
+        TextView words = text(body, 18, Color.WHITE, false);
+        words.setMaxLines(8);
+        words.setEllipsize(TextUtils.TruncateAt.END);
+        words.setLineSpacing(0, 1.15f);
+        words.setPadding(0, dp(6), 0, 0);
+        card.addView(words);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cp.topMargin = dp(28);
+        root.addView(card, cp);
+
+        View grow = new View(this);
+        root.addView(grow, new LinearLayout.LayoutParams(1, 0, 1));
+
+        root.addView(button(wake ? "Turn off  ·  open the review" : "Turn off  ·  write the review", 0xFFF5B83D, 0xFF1A1206, v -> openReview(day)));
+        root.addView(button("Snooze 5 min", 0x33FFFFFF, Color.WHITE, v -> send(AlarmService.ACTION_SNOOZE)));
+        return root;
+    }
+
+    /** Turns the alarm off, then unlocks and opens the review in Onyx (after the unlock if it is cancelled). */
+    private void openReview(String day) {
+        opening = true;
+        Alerts.offAll(this);
+        Runnable go = () -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("onyx://open?view=aar&date=" + day + "&n=" + System.currentTimeMillis()))
+                    .setPackage(getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception ignored) {
+                // nothing to open it with
+            }
+            finish();
+        };
+        KeyguardManager km = getSystemService(KeyguardManager.class);
+        if (km == null || !km.isKeyguardLocked()) {
+            go.run();
+            return;
+        }
+        km.requestDismissKeyguard(this, new KeyguardManager.KeyguardDismissCallback() {
+            @Override
+            public void onDismissSucceeded() { go.run(); }
+
+            @Override
+            public void onDismissCancelled() { go.run(); } // there once you unlock
+
+            @Override
+            public void onDismissError() { go.run(); }
+        });
     }
 
     private void send(String action) {
@@ -187,10 +321,15 @@ public class AlarmActivity extends Activity {
      * for the entry. One is kept (each new one replaces the last); a snooze has its own slot.
      */
     static void schedule(Context ctx, String id, String title, long start, String kind, long at, boolean snoozed) {
+        schedule(ctx, id, title, start, kind, at, snoozed, null);
+    }
+
+    static void schedule(Context ctx, String id, String title, long start, String kind, long at, boolean snoozed, String why) {
         AlarmManager am = ctx.getSystemService(AlarmManager.class);
         if (am == null) return;
         Intent fire = new Intent(ctx, AlarmReceiver.class)
             .putExtra(EXTRA_ID, id).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_START, start).putExtra(EXTRA_KIND, kind);
+        if (why != null) fire.putExtra(EXTRA_WHY, why);
         PendingIntent pi = PendingIntent.getBroadcast(ctx, snoozed ? 4402 : 4401, fire, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         // Tapping the alarm icon in the status bar opens Onyx.
         Intent open = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("onyx://open?view=calendar")).setPackage(ctx.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -228,21 +367,24 @@ public class AlarmActivity extends Activity {
     static void planNext(Context ctx) {
         long t = System.currentTimeMillis();
         boolean starts = LauncherData.alarmOn(ctx);
-        String bestId = null, bestTitle = null, bestKind = null;
+        String bestId = null, bestTitle = null, bestKind = null, bestWhy = null;
         long bestStart = 0, at = Long.MAX_VALUE;
         try {
             JSONArray list = new JSONArray(LauncherData.prefs(ctx).getString("app_alarms", "[]"));
             for (int i = 0; i < list.length(); i++) {
                 JSONObject a = list.optJSONObject(i);
                 if (a == null) continue;
-                long when = a.optLong("at", 0);
+                // Wake-up and bedtime ring every day: the next time it is that time, worked out here.
+                boolean daily = a.has("daily");
+                long when = daily ? nextDaily(a.optString("daily"), t + 5_000) : a.optLong("at", 0);
                 if (when <= t || when >= at) continue;
                 if (!"alarm".equals(a.optString("why")) && !starts) continue;
                 at = when;
                 bestId = a.optString("id");
                 bestTitle = a.optString("title");
-                bestStart = a.optLong("start", when);
+                bestStart = daily ? when : a.optLong("start", when);
                 bestKind = a.optString("kind", "event");
+                bestWhy = a.optString("why", "start");
             }
         } catch (Exception ignored) {
             // nothing handed over
@@ -250,12 +392,12 @@ public class AlarmActivity extends Activity {
         List<LauncherData.Item> items = LauncherData.items(ctx);
         if (starts) {
             LauncherData.Item n = LauncherData.next(items, t);
-            if (n != null && n.start < at) { at = n.start; bestId = n.id; bestTitle = n.title; bestStart = n.start; bestKind = n.kind; }
+            if (n != null && n.start < at) { at = n.start; bestId = n.id; bestTitle = n.title; bestStart = n.start; bestKind = n.kind; bestWhy = "start"; }
         }
         for (LauncherData.Item it : items) {
             if (it.done || it.ack) continue;
             for (LauncherData.Alert a : it.alerts) {
-                if ("alarm".equals(a.kind) && a.at > t && a.at < at) { at = a.at; bestId = it.id; bestTitle = it.title; bestStart = it.start; bestKind = it.kind; }
+                if ("alarm".equals(a.kind) && a.at > t && a.at < at) { at = a.at; bestId = it.id; bestTitle = it.title; bestStart = it.start; bestKind = it.kind; bestWhy = "alarm"; }
             }
         }
         if (bestId == null) {
@@ -264,7 +406,24 @@ public class AlarmActivity extends Activity {
         }
         String key = bestId + "@" + at;
         if (key.equals(LauncherData.prefs(ctx).getString("alarm_set", ""))) return;
-        schedule(ctx, bestId, bestTitle, bestStart, bestKind, at, false);
+        schedule(ctx, bestId, bestTitle, bestStart, bestKind, at, false, bestWhy);
         LauncherData.prefs(ctx).edit().putString("alarm_set", key).apply();
+    }
+
+    /** The next time after `after` that it is HH:MM; 0 when it isn't a time. */
+    static long nextDaily(String hhmm, long after) {
+        try {
+            String[] p = hhmm.split(":");
+            Calendar c = Calendar.getInstance();
+            c.setTimeInMillis(after);
+            c.set(Calendar.HOUR_OF_DAY, Integer.parseInt(p[0]));
+            c.set(Calendar.MINUTE, Integer.parseInt(p[1]));
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            if (c.getTimeInMillis() <= after) c.add(Calendar.DAY_OF_YEAR, 1);
+            return c.getTimeInMillis();
+        } catch (Exception e) {
+            return 0;
+        }
     }
 }

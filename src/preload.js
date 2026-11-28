@@ -97,6 +97,7 @@ contextBridge.exposeInMainWorld('onyx', {
   focusNext: (info) => call('focus:next', info),
   // Another app asked for a session: the window is told, then asks what for.
   onFocusRequest: (fn) => ipcRenderer.on('focus-request', () => fn()),
+  onDayAlarm: (fn) => ipcRenderer.on('day-alarm', (_e, a) => fn(a)),
   takeFocusRequest: () => ipcRenderer.invoke('focus-request:take'),
   setAiKey: (key) => call('ai:key', key),
   magicPlan: (text, date, opts, inboxIds, material) => call('magic:plan', text, date, opts, inboxIds, material),

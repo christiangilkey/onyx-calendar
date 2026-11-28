@@ -2,6 +2,19 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
+  "version": "1.148.0",
+  "date": "2026-11-28",
+  "title": "Wake-up and bedtime alarms that open your review",
+  "items": [
+   "Wake-up and bedtime alarms (Settings > General): every day at the times you set (6:00 and 23:00 to start). Your phone rings full screen over the lock screen until you press a button, even with Onyx closed.",
+   "The morning alarm shows today's plan from last night's review; turning it off unlocks and opens that review. The bedtime alarm asks the three questions and opens tonight's review.",
+   "On the PC, Onyx comes forward with the same review open at the same times.",
+   "Alarms always show over the lock screen now: entries set to Alarm, Hyperfocus's stop, wake-up and bedtime. \"Full-screen pop-ups\" only decides the alarms for everything as it starts.",
+   "Onyx's lock screen shows your next alarm under the date.",
+   "If Android hasn't let Onyx fill the lock screen, Settings shows an Allow button."
+  ]
+ },
+ {
   "version": "1.147.0",
   "date": "2026-11-28",
   "title": "The quote gets its own line on a narrower window",

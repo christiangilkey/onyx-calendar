@@ -13,6 +13,8 @@ const DEFAULTS = {
     launchAtLogin: false,
     // Eye breaks (eyes.js): every `every` minutes at the screen, look 20 ft away for 20 s; every `long` minutes (0 = never), a 5-minute break.
     eyeBreaks: { on: true, every: 20, long: 60 },
+    // Wake-up and bedtime alarms (dayalarms.js): the phone rings them over the lock screen; each opens the review.
+    dayAlarms: { wake: { on: false, at: '06:00' }, sleep: { on: false, at: '23:00' } },
     defaultCalendar: '', // where new time blocks are saved
     // checkEvery: how often the Pi looks (its cron), so a call asked for at 2:15 comes at the last look before
     pi: { enabled: true, taskList: '', leadMinutes: 60, quietStart: '22:00', quietEnd: '07:00', checkEvery: 30 },

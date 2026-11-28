@@ -66,7 +66,7 @@ final class Alerts {
         List<String> ids = new ArrayList<>();
         if (AlarmService.isRinging()) {
             String id = AlarmService.ringingId();
-            if (id != null && !id.isEmpty() && !id.startsWith("hyperfocus")) {
+            if (id != null && !id.isEmpty() && !id.startsWith("hyperfocus") && !id.startsWith("day-")) {
                 e.putBoolean("ack_" + id + "_" + AlarmService.ringingStart(), true);
                 ids.add(id);
             }

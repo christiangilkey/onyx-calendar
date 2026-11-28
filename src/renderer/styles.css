@@ -4182,3 +4182,12 @@ body.mobile .us-states { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .proof-dots i.on { background: #5fd38d; border-color: #5fd38d; }
 .proof-card p { margin: 0; font-size: 13.5px; }
 .proof-card small { color: var(--muted); }
+
+/* 1.148.0: wake-up and bedtime alarms (Settings > General) */
+.day-alarms { display: flex; flex-direction: column; gap: 10px; min-width: 260px; }
+.day-alarm { display: flex; align-items: center; gap: 12px; }
+.day-alarm-label { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.day-alarm-label small { color: var(--muted); font-size: 12px; }
+.day-alarm input[type=time] { width: 112px; }
+.day-alarm-lock { display: flex; align-items: center; gap: 10px; }
+.day-alarm-lock small { color: var(--warn, #f5b83d); font-size: 12px; flex: 1; }

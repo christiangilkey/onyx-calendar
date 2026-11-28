@@ -55,6 +55,7 @@ public class LockPanelActivity extends Activity implements OnyxPanel.Host {
     private OnyxPanel panel;
     private FocusScene scene; // Hyperfocus: in place of the big clock
     private View root, clockView, dateView;
+    private TextView alarmView;
     private LinearLayout notifs; // your other apps' notifications, under the panel
     private NowPlaying music; // what is playing, between the panel and the notifications
     private LockAudio.Card audio; // an audio file from a shortcut, playing on the panel
@@ -247,6 +248,16 @@ public class LockPanelActivity extends Activity implements OnyxPanel.Host {
         date.setPadding(0, 0, 0, dp(20));
         clockPart.addView(date, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         dateView = date;
+        // The next alarm (Onyx's or the phone's own clock app's), under the date.
+        TextView alarm = new TextView(this);
+        alarm.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        alarm.setTextColor(0xCCFFFFFF);
+        alarm.setGravity(gravity);
+        alarm.setPadding(0, 0, 0, dp(20));
+        alarm.setVisibility(View.GONE);
+        alarm.setOnClickListener(v -> openOnyx(null));
+        clockPart.addView(alarm, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        alarmView = alarm;
 
         panel = new OnyxPanel(this, this, true);
         content.addView(panel.top); // the Pi's call, above everything, wherever the rest goes
@@ -396,7 +407,22 @@ public class LockPanelActivity extends Activity implements OnyxPanel.Host {
         boolean on = f != null;
         clockView.setVisibility(on || clockOff ? View.GONE : View.VISIBLE);
         dateView.setVisibility(on || clockOff || !showDate ? View.GONE : View.VISIBLE);
+        String next = on || clockOff ? null : nextAlarm();
+        alarmView.setText(next == null ? "" : "⏰  " + next);
+        alarmView.setVisibility(next == null ? View.GONE : View.VISIBLE);
+        dateView.setPadding(0, 0, 0, next == null ? dp(20) : dp(4));
         root.setBackgroundColor(on ? FocusScene.BACKDROP : LockLayout.backdrop(layout));
+    }
+
+    /** The next alarm set on the phone within a day, as "Alarm 6:00 AM" or "Alarm tomorrow 6:00 AM"; null when none. */
+    private String nextAlarm() {
+        android.app.AlarmManager am = getSystemService(android.app.AlarmManager.class);
+        android.app.AlarmManager.AlarmClockInfo info = am == null ? null : am.getNextAlarmClock();
+        if (info == null) return null;
+        long at = info.getTriggerTime();
+        if (at - System.currentTimeMillis() > 24 * 3600_000L) return null;
+        String time = new java.text.SimpleDateFormat(android.text.format.DateFormat.is24HourFormat(this) ? "H:mm" : "h:mm a", java.util.Locale.getDefault()).format(new java.util.Date(at));
+        return "Alarm " + (DateUtils.isToday(at) ? "" : "tomorrow ") + time;
     }
 
     /** One part of the panel, moved as a whole by the lock screen editor's order. */

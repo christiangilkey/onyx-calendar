@@ -70,7 +70,7 @@ public class AlarmService extends Service {
     /** Whether the alarm ringing has its own screen over everything (Full-screen pop-ups on, or Hyperfocus's stop). */
     static boolean coversNow(Context ctx) {
         Intent i = now();
-        return i != null && (LauncherData.coverOn(ctx) || "hyperfocus-stop".equals(i.getStringExtra(AlarmActivity.EXTRA_ID)));
+        return i != null && AlarmActivity.covers(ctx, i);
     }
 
     /** Stops the ringing now, from wherever it is asked (the lock screen, the app, its own screen). */
@@ -126,7 +126,8 @@ public class AlarmService extends Service {
         }
         if (ACTION_SNOOZE.equals(action) && what != null) {
             AlarmActivity.schedule(this, what.getStringExtra(AlarmActivity.EXTRA_ID), what.getStringExtra(AlarmActivity.EXTRA_TITLE),
-                what.getLongExtra(AlarmActivity.EXTRA_START, 0), what.getStringExtra(AlarmActivity.EXTRA_KIND), System.currentTimeMillis() + 5 * 60_000, true);
+                what.getLongExtra(AlarmActivity.EXTRA_START, 0), what.getStringExtra(AlarmActivity.EXTRA_KIND), System.currentTimeMillis() + 5 * 60_000, true,
+                what.getStringExtra(AlarmActivity.EXTRA_WHY));
         }
         if (ACTION_LEAVING.equals(action) && what != null) leaving(what);
         end();
@@ -175,6 +176,7 @@ public class AlarmService extends Service {
         if (title != null && !title.isEmpty()) intent.putExtra(AlarmActivity.EXTRA_TITLE, title);
         if (start > 0) intent.putExtra(AlarmActivity.EXTRA_START, start);
         if (kind != null && !kind.isEmpty()) intent.putExtra(AlarmActivity.EXTRA_KIND, kind);
+        if (AlarmActivity.isDay(kind) || (id != null && id.startsWith("day-"))) intent.putExtra(AlarmActivity.EXTRA_WHY, "alarm");
     }
 
     private void end() {
@@ -277,25 +279,26 @@ public class AlarmService extends Service {
         Intent screen = new Intent(this, AlarmActivity.class).putExtras(extras).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent full = PendingIntent.getActivity(this, 4502, screen, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         boolean task = "task".equals(extras.getStringExtra(AlarmActivity.EXTRA_KIND));
+        boolean day = AlarmActivity.isDay(extras.getStringExtra(AlarmActivity.EXTRA_KIND));
         Notification.Builder b = new Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_onyx)
             .setContentTitle(title == null || title.isEmpty() ? "Onyx alarm" : title)
-            .setContentText("Starts " + time + ". Ringing until you press a button.")
+            .setContentText(day ? "Ringing until you press a button. Open it for the review." : "Starts " + time + ". Ringing until you press a button.")
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(full)
             .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_w_check), "Stop", action(ACTION_STOP, 4503)).build())
-            .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_w_next), "Snooze 5 min", action(ACTION_SNOOZE, 4504)).build())
-            .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_w_open), task ? "Done" : "Leaving now", action(ACTION_LEAVING, 4505)).build());
+            .addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_w_next), "Snooze 5 min", action(ACTION_SNOOZE, 4504)).build());
+        if (!day) b.addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_w_open), task ? "Done" : "Leaving now", action(ACTION_LEAVING, 4505)).build());
         if (covers(extras)) b.setFullScreenIntent(full, true);
         return b.build();
     }
 
-    /** Whether this alarm may cover the screen: with Full-screen pop-ups on, or Hyperfocus's own stop. */
+    /** Whether this alarm fills the screen, over the lock screen (AlarmActivity.covers). */
     private boolean covers(Intent what) {
-        return LauncherData.coverOn(this) || "hyperfocus-stop".equals(what.getStringExtra(AlarmActivity.EXTRA_ID));
+        return AlarmActivity.covers(this, what);
     }
 
     /** "Leaving now" (or Done, for a task): seen here at once; the PC told, so no more calls come (Alerts). */

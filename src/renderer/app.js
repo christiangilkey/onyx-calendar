@@ -275,10 +275,31 @@
       list.push({ id: 'hyperfocus-stop', title: `Hyperfocus stop: ${f.goal}`, start: f.plannedEnd, kind: 'event', at: f.plannedEnd, why: 'alarm' });
     }
     list.sort((a, b) => a.at - b.at);
-    const key = JSON.stringify(list.slice(0, 40));
+    // Wake-up and bedtime (1.148.0): every day, rung by the phone itself (daily: it works out the next one).
+    const days = dayAlarmsOf(S?.settings);
+    const daily = [['wake', 'Wake up'], ['sleep', 'Bedtime']].filter(([k]) => days[k].on)
+      .map(([k, title]) => { const at = nextDaily(days[k].at); return { id: `day-${k}`, title, kind: k, daily: days[k].at, start: at, at, why: 'alarm' }; });
+    const send = [...daily, ...list.slice(0, 40 - daily.length)];
+    const key = JSON.stringify(send);
     if (key === handedAlarms) return;
     handedAlarms = key;
-    onyx.setAlarms(list.slice(0, 40)).catch(() => { handedAlarms = ''; });
+    onyx.setAlarms(send).catch(() => { handedAlarms = ''; });
+  }
+
+  /** The wake-up and bedtime alarms as set (Settings > General), off unless switched on. */
+  function dayAlarmsOf(s) {
+    const d = s?.dayAlarms || {};
+    const one = (k, at) => { const c = { on: false, at, ...d[k] }; return { on: c.on === true, at: /^\d{1,2}:\d{2}$/.test(c.at) ? c.at : at }; };
+    return { wake: one('wake', '06:00'), sleep: one('sleep', '23:00') };
+  }
+
+  /** The next time it is HH:MM, in ms. */
+  function nextDaily(at) {
+    const [hh, mm] = at.split(':').map(Number);
+    const d = new Date();
+    d.setHours(hh, mm, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    return d.getTime();
   }
 
   async function refreshPomodoros() {
@@ -9471,6 +9492,39 @@
         h('button', { class: 'btn', onclick: () => onyx.eyesTest('look').catch(fail) }, 'Try it')));
   }
 
+  // Wake-up and bedtime alarms (1.148.0, src/main/dayalarms.js). The phone rings them over the lock screen
+  // every day; turning one off opens the review. The PC opens the same review at the same times.
+  function dayAlarmsField(s) {
+    const d = dayAlarmsOf(s);
+    const save = (k, patch) => {
+      d[k] = { ...d[k], ...patch };
+      return saveSettings({ dayAlarms: { wake: d.wake, sleep: d.sleep } }, true).then(() => handAlarms(nextRun.items || []));
+    };
+    const row = (k, label, hint) => {
+      const time = h('input', { type: 'time', value: d[k].at, disabled: !d[k].on || undefined, onchange: (e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) save(k, { at: e.target.value }); } });
+      return h('div', { class: 'day-alarm' },
+        toggle(d[k].on, (v) => save(k, { on: v }).then(() => { time.disabled = !v; })),
+        h('span', { class: 'day-alarm-label' }, h('b', null, label), h('small', null, hint)),
+        time);
+    };
+    // On the phone: Android 14 asks separately before an alarm may fill the locked screen.
+    const lockCheck = h('div', { class: 'day-alarm-lock', hidden: true });
+    if (onyx.isPhone && onyx.launcher?.info) {
+      onyx.launcher.info().then((i) => {
+        if (i?.fullScreen !== false) return;
+        lockCheck.hidden = false;
+        lockCheck.replaceChildren(h('small', null, 'Android hasn\'t let Onyx fill the lock screen yet, so these would ring as a notification.'),
+          h('button', { class: 'btn primary', onclick: () => onyx.launcher.open('fullscreen') }, 'Allow'));
+      }).catch(() => {});
+    }
+    return field('Wake-up and bedtime alarms',
+      `Every day, ${onyx.isPhone ? 'this phone rings' : 'your phone rings (the Onyx app on it)'} full screen, over the lock screen, until you press a button. Turn it off and the review opens. ${onyx.isPhone ? '' : 'Onyx here opens it at the same times. '}Set the times to suit you.`,
+      h('div', { class: 'day-alarms' },
+        row('wake', 'Wake up', 'Opens last night\'s review, with today\'s plan'),
+        row('sleep', 'Bedtime', 'Opens tonight\'s review: what you did, what could go better, tomorrow\'s plan'),
+        lockCheck));
+  }
+
   async function saveSettings(patch, quiet) {
     try {
       const next = await onyx.settings(patch);
@@ -11431,7 +11485,7 @@
         cards.push(h('div', { class: 'card' },
           h('h4', null, 'Alarms'),
           h('p', null, 'These ring wherever Onyx shows.'),
-          field('Full-screen pop-ups', 'Off: nothing covers your screen when something is due. The bars at the top show it, and an alarm rings as a notification with its buttons. Hyperfocus keeps its own screens either way.',
+          field('Full-screen pop-ups', 'Off: nothing covers your screen as things start. The bars at the top show it. Alarms (entries set to Alarm, Hyperfocus\'s stop, wake-up and bedtime) always fill the screen, over the lock screen.',
             toggle(info.cover === true, (v) => onyx.launcher.setCover(v).then((i) => { cover.on = !!i?.cover; draw(i); }).catch((err) => fail(err)))),
           field('Alarm for everything as it starts', 'On top of each entry\'s own Escalation: every timed entry and task rings the full-screen alarm as it starts. Off, only entries set to Alarm ring your phone.',
             toggle(info.alarm === true, (v) => onyx.launcher.setAlarm(v).then(draw).catch((err) => fail(err)))),
@@ -11466,6 +11520,7 @@
             toggle(s.nextBar !== false, (v) => saveSettings({ nextBar: v }).then(tickNext))),
           field('Popups', 'A popup over everything, ringing, when the Pi phones you about something, and another as it starts. Snooze brings it back in 5 minutes.',
             toggle(s.popups !== false, (v) => saveSettings({ popups: v }))),
+          dayAlarmsField(s),
           onyx.eyesTest && eyeBreaksField(s),
           field('Quotes in the top bar', 'A line from a leader, builder, athlete or philosopher on action and effort, new each time you look. Click it for another.',
             toggle(s.quotes !== false, (v) => saveSettings({ quotes: v }, true).then(() => showQuote(true)))),
@@ -15220,6 +15275,7 @@
       addFromList(text);
     });
     onyx.onFocusRequest?.(() => onyx.takeFocusRequest().then(openFocusRequest));
+    onyx.onDayAlarm?.((a) => { if (a?.day) openAar(a.day); }); // wake-up and bedtime: the review, open
     onyx.takeFocusRequest?.().then(openFocusRequest).catch(() => {});
     onyx.takeMagicLink?.().then(openMagicFromLink).catch(() => {});
     renderSidebar();

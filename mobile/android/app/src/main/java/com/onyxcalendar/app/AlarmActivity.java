@@ -234,6 +234,15 @@ public class AlarmActivity extends Activity {
         card.addView(words);
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cp.topMargin = dp(28);
+        // Your own note (Settings > General, by the alarm's time): first, above the plan.
+        String note = noteOf(this, kind);
+        if (!note.isEmpty()) {
+            words.setMaxLines(5);
+            root.addView(noteCard(note), cp);
+            LinearLayout.LayoutParams cp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cp2.topMargin = dp(12);
+            cp = cp2;
+        }
         root.addView(card, cp);
 
         View grow = new View(this);
@@ -242,6 +251,40 @@ public class AlarmActivity extends Activity {
         root.addView(button(wake ? "Turn off  ·  open the review" : "Turn off  ·  write the review", 0xFFF5B83D, 0xFF1A1206, v -> openReview(day)));
         root.addView(button("Snooze 5 min", 0x33FFFFFF, Color.WHITE, v -> send(AlarmService.ACTION_SNOOZE)));
         return root;
+    }
+
+    /** The note written for this alarm (wake or sleep) in Settings > General, as the app handed it over; "" when none. */
+    static String noteOf(Context ctx, String kind) {
+        try {
+            JSONArray list = new JSONArray(LauncherData.prefs(ctx).getString("app_alarms", "[]"));
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject a = list.optJSONObject(i);
+                if (a != null && ("day-" + kind).equals(a.optString("id"))) return a.optString("note", "").trim();
+            }
+        } catch (Exception ignored) {
+            // nothing handed over
+        }
+        return "";
+    }
+
+    private View noteCard(String note) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(18), dp(14), dp(18), dp(16));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x1FFFFFFF);
+        bg.setCornerRadius(dp(20));
+        card.setBackground(bg);
+        TextView head = text("YOUR NOTE", 12, OnyxPanel.AMBER, true);
+        head.setLetterSpacing(0.1f);
+        card.addView(head);
+        TextView words = text(note, 18, Color.WHITE, false);
+        words.setMaxLines(7);
+        words.setEllipsize(TextUtils.TruncateAt.END);
+        words.setLineSpacing(0, 1.15f);
+        words.setPadding(0, dp(6), 0, 0);
+        card.addView(words);
+        return card;
     }
 
     /** Turns the alarm off, then unlocks and opens the review in Onyx (after the unlock if it is cancelled). */

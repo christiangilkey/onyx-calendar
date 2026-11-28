@@ -4191,3 +4191,8 @@ body.mobile .us-states { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .day-alarm input[type=time] { width: 112px; }
 .day-alarm-lock { display: flex; align-items: center; gap: 10px; }
 .day-alarm-lock small { color: var(--warn, #f5b83d); font-size: 12px; flex: 1; }
+
+/* The morning note (1.149.0): under the wake-up alarm, shown on its screen. */
+.day-alarm-note-row { display: flex; flex-direction: column; gap: 4px; padding: 0 0 6px 0; }
+.day-alarm-note-row small { color: var(--muted); }
+.day-alarm-note { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; font: inherit; }

@@ -28,7 +28,7 @@ test('kept in Onyx by the block, a repeat by its series, and synced', () => {
   const remote = read('src/renderer/remote.js');
   assert.match(remote, /'eventColor:set', 'aware:set',/, 'waits offline on the phone');
   assert.match(remote, /else if \(o\.name === 'aware:set'\) touch\(a, \(e\) => \(\{ \.\.\.e, aware: !!b \}\)\);/, 'and shows at once');
-  assert.match(read('src/main/mcp.js'), /\.\.\.\(e\.aware \? \{ keep_in_mind: true \} : \{\}\)/, 'the agenda (widgets, Claude) says so');
+  assert.match(read('src/main/brief.js'), /\.\.\.\(e\.aware \? \{ keep_in_mind: true \} : \{\}\)/, 'the agenda (widgets, Claude) says so');
 });
 
 test('never the next thing in the window: the Next bar, its cues, popups, alarms and Hyperfocus', () => {

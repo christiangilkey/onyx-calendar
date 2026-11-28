@@ -16,10 +16,14 @@ function settingsOf(s) {
   const out = {};
   for (const k of KINDS) {
     const c = { ...DEFAULTS[k], ...d[k] };
-    out[k] = { on: c.on === true, at: minutes(c.at) == null ? DEFAULTS[k].at : c.at };
+    out[k] = { on: c.on === true, at: minutes(c.at) == null ? DEFAULTS[k].at : c.at, note: noteOf(c.note) };
   }
   return out;
 }
+
+/** The note shown on the alarm's screen (1.149.0): plain text, at most NOTE_MAX characters. */
+const NOTE_MAX = 600;
+const noteOf = (n) => (typeof n === 'string' ? n.replace(/\r\n?/g, '\n').trim().slice(0, NOTE_MAX) : '');
 
 /** '06:00' -> 360; null when it is not a time. */
 function minutes(at) {
@@ -73,4 +77,4 @@ function start(store, onFire, every = 20000) {
   return { tick, stop: () => clearInterval(timer) };
 }
 
-module.exports = { DEFAULTS, settingsOf, minutes, reviewDay, due, start };
+module.exports = { DEFAULTS, NOTE_MAX, settingsOf, noteOf, minutes, reviewDay, due, start };

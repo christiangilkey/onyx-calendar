@@ -179,6 +179,13 @@ test('the engine joins a PC through Drive, and their changes reach each other', 
   const start = new Date(Date.now() + 86400e3); start.setMinutes(0, 0, 0);
   const made = await engine.call('event:create', [{ title: 'Made on the phone', start: start.toISOString(), end: new Date(start.getTime() + 3600e3).toISOString(), calendarId: 'local/blocks', tags: ['phone'] }]);
   assert.equal(made.title, 'Made on the phone');
+
+  // 1.149.0: the phone's lock screen, Onyx Home and widgets get it from here, with the PC off (nativefeed.js).
+  const fed = await engine.call('native:feed', [null, 49]);
+  assert.ok(fed.launcher.events.some((e) => e.title === 'Made on the phone'), 'on the lock screen and Onyx Home');
+  assert.ok(fed.widget.events.some((e) => e.title === 'Made on the phone' && /T\d{2}:\d{2}:00[+-]\d{2}:\d{2}$/.test(e.start)), 'on the widgets, in their shape');
+  assert.ok(Array.isArray(fed.launcher.goals) && Array.isArray(fed.widget.tasks));
+  assert.equal(fed.launcher.day, (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })());
   await engine.syncNow();
   await pc.c.sync();
   assert.ok(pc.data.local.events.some((e) => e.title === 'Made on the phone'), 'the PC has the block');

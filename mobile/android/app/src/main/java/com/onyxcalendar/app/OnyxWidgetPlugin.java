@@ -175,6 +175,36 @@ public class OnyxWidgetPlugin extends Plugin {
         call.resolve();
     }
 
+    /** The days the widgets keep: { start: YYYY-MM-DD (the top of this month's grid), days }, for the app's feed. */
+    @PluginMethod
+    public void feedRange(PluginCall call) {
+        JSObject o = new JSObject();
+        o.put("start", WidgetData.gridStart(java.time.LocalDate.now()).toString());
+        o.put("days", WidgetData.WINDOW);
+        call.resolve(o);
+    }
+
+    /**
+     * What the lock screen, Onyx Home, the alarm screen and the widgets show, made by the phone's own engine
+     * with the PC out of reach (1.149.0: Work without the PC): { launcher, widget }, each as their fetch keeps it.
+     */
+    @PluginMethod
+    public void feed(PluginCall call) {
+        android.content.Context c = getContext();
+        try {
+            JSObject launcher = call.getObject("launcher");
+            JSObject widget = call.getObject("widget");
+            if (launcher != null) LauncherData.feed(c, new org.json.JSONObject(launcher.toString()));
+            if (widget != null) WidgetData.feed(c, new org.json.JSONObject(widget.toString()));
+            OnyxWidget.renderAll(c);
+            AlarmActivity.planNext(c);
+            OnyxLiveService.poke(c);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(e.getMessage());
+        }
+    }
+
     /** The alarms coming up, from the app: Android's alarm clock is set for the first (AlarmActivity.planNext). */
     @PluginMethod
     public void setAlarms(PluginCall call) {

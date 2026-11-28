@@ -323,8 +323,12 @@ public class OnyxWidget extends AppWidgetProvider {
     private static String status(Context ctx) {
         long updated = WidgetData.prefs(ctx).getLong("updated", 0);
         String error = WidgetData.prefs(ctx).getString("error", "");
-        if (!WidgetData.paired(ctx)) return "Not paired";
         String when = updated == 0 ? "" : time(LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(updated), java.time.ZoneId.systemDefault()));
+        // Kept up to date by the phone itself (Work without the PC): the PC being off is no error.
+        if (WidgetData.fedLately(ctx) && updated == WidgetData.prefs(ctx).getLong("fed", 0)) {
+            return "Synced through Google Drive" + (when.isEmpty() ? "" : " · " + when);
+        }
+        if (!WidgetData.paired(ctx)) return "Not paired";
         if (!error.isEmpty()) return error + (when.isEmpty() ? "" : " · showing " + when);
         return when.isEmpty() ? "Loading…" : "Updated " + when;
     }

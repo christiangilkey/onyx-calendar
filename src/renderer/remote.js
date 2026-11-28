@@ -67,6 +67,7 @@
     online = value;
     document.documentElement.classList.toggle('offline', !online);
     for (const fn of listeners) fn(online);
+    if (!online) feedNative(); // the PC just went out of reach: the lock screen and widgets get the phone's own copy
   }
 
   async function post(address, name, args, op, timeout = TIMEOUT_MS) {
@@ -282,6 +283,7 @@
     engine.active(true);
     try {
       const value = await engine.call(name, args);
+      if (QUEUEABLE.has(name)) feedNative(); // a change made here: on the lock screen too
       if (CACHED.has(name)) write(cacheKey(name, args), value);
       if (name === 'events' && value?.events) rememberEvents(value.events);
       return overlay(name, args, value);
@@ -293,6 +295,41 @@
       throw err;
     }
   }
+
+  // ------------------------------------------------------------ the phone's own screens, PC or not (1.149.0)
+  // The lock screen, Onyx Home, the alarm screen and the widgets ask the PC themselves (LauncherData.fetch,
+  // WidgetData.fetch). With it out of reach, a phone that works on its own (Work without the PC) makes what
+  // they show with its engine (nativefeed.js), from what came through Google Drive, and hands it to them:
+  // as the PC goes out of reach, after each sync, after a change made here, as the app goes to the
+  // background, and every few minutes while it is open.
+  const FEED_EVERY = 5 * 60000;
+  let feedTimer = null;
+  let feeding = null;
+  function feedNative(wait = 2000) {
+    if (!engine || !Widget?.feed) return;
+    clearTimeout(feedTimer);
+    feedTimer = setTimeout(() => { runFeed().catch(() => {}); }, wait);
+  }
+  async function runFeed() {
+    if (feeding) return feeding;
+    await ready;
+    if (!own || (conn && online)) return null; // the PC answers: they fetch from it themselves
+    feeding = (async () => {
+      try {
+        await engine.active(true); // and catch up through Drive first
+        const range = await Widget.feedRange?.().catch(() => null);
+        const value = await engine.call('native:feed', [range?.start || null, range?.days || 49]);
+        if (value && (value.launcher || value.widget)) await Widget.feed(value);
+      } catch { /* the next time */ } finally {
+        feeding = null;
+      }
+    })();
+    return feeding;
+  }
+  if (engine?.onChanged) engine.onChanged(() => feedNative());
+  booting.then((on) => { if (on) feedNative(6000); });
+  setInterval(() => { if (own && !(conn && online) && document.visibilityState === 'visible') feedNative(0); }, FEED_EVERY);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(feedTimer); runFeed().catch(() => {}); } });
 
   async function call(name, ...args) {
     await ready;

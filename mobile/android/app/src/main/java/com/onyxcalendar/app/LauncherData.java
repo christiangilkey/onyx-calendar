@@ -298,8 +298,27 @@ final class LauncherData {
             // The PC answered: what was turned off on the phone while it couldn't be reached is told to it now.
             if (Alerts.later(ctx).length() > 0) Alerts.send(ctx);
         } catch (Exception e) {
-            prefs(ctx).edit().putString("error", e.getMessage() == null ? "Can't reach the PC" : e.getMessage()).apply();
+            // Out of reach, but the phone's own engine (Work without the PC) keeps this up to date: no error to show.
+            if (!fedLately(ctx)) prefs(ctx).edit().putString("error", e.getMessage() == null ? "Can't reach the PC" : e.getMessage()).apply();
         }
+    }
+
+    /**
+     * The same data, made on the phone by its own engine (1.149.0: Work without the PC, through Google Drive),
+     * handed over by the app while the PC is out of reach (OnyxWidgetPlugin.feed).
+     */
+    static void feed(Context ctx, JSONObject data) {
+        if (data == null) return;
+        JSONObject blocks = data.optJSONObject("blockLists");
+        data.remove("blockLists");
+        if (blocks != null && blocks.optJSONArray("lists") != null) Blocker.put(ctx, blocks.optJSONArray("lists"), blocks.optLong("at", 0), false);
+        long t = System.currentTimeMillis();
+        prefs(ctx).edit().putString("data", data.toString()).putLong("updated", t).putLong("fed", t).putString("error", "").apply();
+    }
+
+    /** Whether the phone's own engine handed it over in the last six hours. */
+    static boolean fedLately(Context ctx) {
+        return System.currentTimeMillis() - prefs(ctx).getLong("fed", 0) < 6 * 3_600_000L;
     }
 
     // ------------------------------------------------------------ Hyperfocus
@@ -347,7 +366,7 @@ final class LauncherData {
     }
 
     static String error(Context ctx) {
-        if (!WidgetData.paired(ctx)) return "Open Onyx and pair it with your PC.";
+        if (!WidgetData.paired(ctx)) return fedLately(ctx) ? "" : "Open Onyx and pair it with your PC.";
         return prefs(ctx).getString("error", "");
     }
 

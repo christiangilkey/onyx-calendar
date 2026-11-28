@@ -2,6 +2,15 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.149.0 · A note on the wake-up screen, and the phone's lock screen and widgets with the PC off
+
+_2026-11-28_
+
+- A note for the morning (Settings > General, under Wake up): it shows on the wake-up alarm's screen, above today's plan, every morning until you change it.
+- With Work without the PC on (Google Drive), the phone's lock screen, Onyx Home, the alarm screen and the home-screen widgets now show your blocks and reminders while the PC is off or out of reach, on any Wi-Fi or mobile data. The phone makes them from its own synced copy whenever Onyx syncs, after a change on the phone, and as the app goes to the background.
+- The widgets say "Synced through Google Drive" instead of "Can't reach the PC" when that is where their data came from.
+- Fixed: changing the wake-up and bedtime alarms on the phone didn't save.
+
 ## 1.148.0 · Wake-up and bedtime alarms that open your review
 
 _2026-11-28_

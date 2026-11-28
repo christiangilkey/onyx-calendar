@@ -145,8 +145,20 @@ final class WidgetData {
                 .putString("error", "")
                 .apply();
         } catch (Exception e) {
-            prefs(ctx).edit().putString("error", e.getMessage() == null ? "Can't reach the PC" : e.getMessage()).apply();
+            if (!fedLately(ctx)) prefs(ctx).edit().putString("error", e.getMessage() == null ? "Can't reach the PC" : e.getMessage()).apply();
         }
+    }
+
+    /** The widgets' data made on the phone by its own engine (1.149.0), handed over by the app with the PC out of reach. */
+    static void feed(Context ctx, JSONObject data) {
+        if (data == null) return;
+        long t = System.currentTimeMillis();
+        prefs(ctx).edit().putString("data", data.toString()).putLong("updated", t).putLong("fed", t).putString("error", "").apply();
+    }
+
+    /** Whether the phone's own engine handed it over in the last six hours. */
+    static boolean fedLately(Context ctx) {
+        return System.currentTimeMillis() - prefs(ctx).getLong("fed", 0) < 6 * 3_600_000L;
     }
 
     // ---- quick add: a task typed on the lock screen or Onyx Home goes to the tasks with no date. Sent at

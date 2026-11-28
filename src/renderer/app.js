@@ -278,7 +278,7 @@
     // Wake-up and bedtime (1.148.0): every day, rung by the phone itself (daily: it works out the next one).
     const days = dayAlarmsOf(S?.settings);
     const daily = [['wake', 'Wake up'], ['sleep', 'Bedtime']].filter(([k]) => days[k].on)
-      .map(([k, title]) => { const at = nextDaily(days[k].at); return { id: `day-${k}`, title, kind: k, daily: days[k].at, start: at, at, why: 'alarm' }; });
+      .map(([k, title]) => { const at = nextDaily(days[k].at); return { id: `day-${k}`, title, kind: k, daily: days[k].at, start: at, at, why: 'alarm', ...(days[k].note ? { note: days[k].note } : {}) }; });
     const send = [...daily, ...list.slice(0, 40 - daily.length)];
     const key = JSON.stringify(send);
     if (key === handedAlarms) return;
@@ -289,7 +289,10 @@
   /** The wake-up and bedtime alarms as set (Settings > General), off unless switched on. */
   function dayAlarmsOf(s) {
     const d = s?.dayAlarms || {};
-    const one = (k, at) => { const c = { on: false, at, ...d[k] }; return { on: c.on === true, at: /^\d{1,2}:\d{2}$/.test(c.at) ? c.at : at }; };
+    const one = (k, at) => {
+      const c = { on: false, at, ...d[k] };
+      return { on: c.on === true, at: /^\d{1,2}:\d{2}$/.test(c.at) ? c.at : at, note: typeof c.note === 'string' ? c.note.trim().slice(0, 600) : '' };
+    };
     return { wake: one('wake', '06:00'), sleep: one('sleep', '23:00') };
   }
 
@@ -9517,10 +9520,16 @@
           h('button', { class: 'btn primary', onclick: () => onyx.launcher.open('fullscreen') }, 'Allow'));
       }).catch(() => {});
     }
+    // The morning note (1.149.0): on the wake-up screen, above today's plan, every morning until changed.
+    const note = h('textarea', { class: 'day-alarm-note', rows: 3, maxlength: 600, spellcheck: true, value: d.wake.note || '',
+      placeholder: 'A note for the morning, e.g. "Phone on the desk. Water, then the first block."',
+      onchange: (e) => save('wake', { note: e.target.value.trim() }).then(() => toast(e.target.value.trim() ? 'The note will show when the alarm rings' : 'Note taken off')) });
+    const noteRow = h('label', { class: 'day-alarm-note-row' }, h('small', null, 'Note on the wake-up screen'), note);
     return field('Wake-up and bedtime alarms',
       `Every day, ${onyx.isPhone ? 'this phone rings' : 'your phone rings (the Onyx app on it)'} full screen, over the lock screen, until you press a button. Turn it off and the review opens. ${onyx.isPhone ? '' : 'Onyx here opens it at the same times. '}Set the times to suit you.`,
       h('div', { class: 'day-alarms' },
         row('wake', 'Wake up', 'Opens last night\'s review, with today\'s plan'),
+        noteRow,
         row('sleep', 'Bedtime', 'Opens tonight\'s review: what you did, what could go better, tomorrow\'s plan'),
         lockCheck));
   }

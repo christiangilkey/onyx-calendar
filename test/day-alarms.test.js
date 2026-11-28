@@ -9,9 +9,9 @@ const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const at = (y, mo, d, h, m = 0) => new Date(y, mo, d, h, m).getTime();
 
 test('off unless switched on; a bad time falls back to 6:00 and 23:00', () => {
-  assert.deepEqual(D.settingsOf({}), { wake: { on: false, at: '06:00' }, sleep: { on: false, at: '23:00' } });
+  assert.deepEqual(D.settingsOf({}), { wake: { on: false, at: '06:00', note: '' }, sleep: { on: false, at: '23:00', note: '' } });
   assert.deepEqual(D.settingsOf({ dayAlarms: { wake: { on: true, at: '25:00' }, sleep: { on: true, at: '22:30' } } }),
-    { wake: { on: true, at: '06:00' }, sleep: { on: true, at: '22:30' } });
+    { wake: { on: true, at: '06:00', note: '' }, sleep: { on: true, at: '22:30', note: '' } });
   assert.equal(D.minutes('6:05'), 365);
   assert.equal(D.minutes('nope'), null);
 });

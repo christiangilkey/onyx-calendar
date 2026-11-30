@@ -268,7 +268,7 @@ const handlers = {
 
 // What the phone may run. Signing in to accounts, and the settings that could
 // cut the phone off (the server itself, start-up behaviour), stay on the PC.
-const PHONE_SETTINGS = ['hidden', 'hour12', 'weekStart', 'defaultCalendar', 'pi', 'magic', 'dayAlarms'];
+const PHONE_SETTINGS = ['hidden', 'hour12', 'weekStart', 'defaultCalendar', 'pi', 'magic', 'dayAlarms', 'dayLines'];
 const PC_ONLY = new Set(['pairing', 'desktops', 'desktops:invite', 'desktops:cancel', 'desktops:join', 'desktops:leave', 'desktops:forget']);
 const remote = Object.fromEntries(Object.entries(handlers).filter(([name]) => !PC_ONLY.has(name)));
 remote.events = async (start, end, force) => {

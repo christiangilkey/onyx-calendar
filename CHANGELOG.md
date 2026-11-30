@@ -2,6 +2,16 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.150.0 · Your wake-up and bedtime as lines across the calendar
+
+_2026-11-30_
+
+- Wake-up and bedtime now show on the calendar: a red line at your wake-up time and a purple one at bedtime, straight across every day, like the line for now. They're dashed while that alarm is off.
+- Drag a line to change its time, in 15-minute steps (on the phone, drag it by its chip in the hours). Undo puts it back.
+- Click a line for its card: the time, the alarm on your phone, the morning note (wake-up), the plan from your review (today's, or tomorrow's at bedtime), and a button that opens the review.
+- Settings > General, under Wake-up and bedtime: "Show them on the calendar" turns the lines off or on, and the times can be set with the alarms off.
+- Your wake-up and bedtime times now sync between your PCs and the phone through Google Drive.
+
 ## 1.149.0 · A note on the wake-up screen, and the phone's lock screen and widgets with the PC off
 
 _2026-11-28_

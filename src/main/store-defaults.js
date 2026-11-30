@@ -15,6 +15,7 @@ const DEFAULTS = {
     eyeBreaks: { on: true, every: 20, long: 60 },
     // Wake-up and bedtime alarms (dayalarms.js): the phone rings them over the lock screen; each opens the review.
     dayAlarms: { wake: { on: false, at: '06:00' }, sleep: { on: false, at: '23:00' } },
+    dayLines: true,      // and their lines across the calendar (1.150.0)
     defaultCalendar: '', // where new time blocks are saved
     // checkEvery: how often the Pi looks (its cron), so a call asked for at 2:15 comes at the last look before
     pi: { enabled: true, taskList: '', leadMinutes: 60, quietStart: '22:00', quietEnd: '07:00', checkEvery: 30 },

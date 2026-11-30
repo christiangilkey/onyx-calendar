@@ -21,7 +21,7 @@ const SECTIONS = {
   tags: MAP, tagColors: MAP, backburner: MAP, doneEvents: MAP, awareEvents: MAP, doneTasks: MAP, stoppedSeries: MAP, memos: MAP, leaveBy: MAP, repeats: MAP, repeatSpawned: MAP, pomodoro: MAP, blockTasks: MAP, blockLinks: MAP, bridges: MAP, aars: MAP, blockTicks: MAP, eventColors: MAP, opsDone: MAP, madeHere: MAP, piLinks: MAP, inboxItems: MAP, inboxLists: MAP, taskMinutes: MAP, linkedTasks: MAP,
   calendars: MAP, notes: LIST, goals: LIST, pins: LIST, accounts: LIST, boards: LIST, blockLists: LIST, blockListsAt: VALUE, timeChunks: LIST,
   'local.calendars': LIST, 'local.events': LIST,
-  'settings.hidden': MAP, 'settings.hour12': VALUE, 'settings.weekStart': VALUE, 'settings.defaultCalendar': VALUE, 'settings.pi': VALUE, 'settings.magic': VALUE,
+  'settings.hidden': MAP, 'settings.hour12': VALUE, 'settings.weekStart': VALUE, 'settings.defaultCalendar': VALUE, 'settings.pi': VALUE, 'settings.magic': VALUE, 'settings.dayAlarms': VALUE, 'settings.dayLines': VALUE,
   google: VALUE, microsoft: VALUE, notion: VALUE, news: VALUE,
   'secrets.googleClientSecret': VALUE, 'secrets.notionToken': VALUE, 'secrets.anthropicKey': VALUE, 'secrets.twilioToken': VALUE, 'secrets.mcpToken': VALUE, 'secrets.tokens': MAP, 'secrets.cloudCode': VALUE,
   desktops: MAP, // device id -> { name, addresses, version }: each PC keeps its own entry

@@ -41,6 +41,8 @@
     next: '<path d="M6 5.5v13l9-6.5z"/><path d="M18 5.5v13"/>',
     archive: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1.5"/><path d="M5.5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/>',
+    moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
     hammer: '<path d="M13.6 3.6l6.8 6.8-2.6 2.6-6.8-6.8z"/><path d="M12.3 8.8 4.1 17a1.8 1.8 0 0 0 2.6 2.6l8.2-8.2"/>',
     leave: '<path d="M10 4h8v16h-8"/><path d="M4 12h9M10 9l3 3-3 3"/>',
@@ -303,6 +305,203 @@
     d.setHours(hh, mm, 0, 0);
     if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
     return d.getTime();
+  }
+
+  // ---- the wake-up and bedtime lines (1.150.0): straight across the whole time grid, every day, at the times set,
+  // red for the morning and purple for the night. Drag one to move its time (in 15-minute steps; on a phone, by
+  // its chip in the hours); click it for its alarm, the morning note and the review it opens.
+  const DAY_LINES = [['wake', 'Wake up', 'sun'], ['sleep', 'Bedtime', 'moon']];
+  const dayLine = { picked: null, drag: null, queued: false };
+  const DAY_LINE_SNAP = 15;
+  const lineMinutes = (t) => { const [hh, mm] = t.split(':').map(Number); return hh * 60 + mm; };
+  const lineTime = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+  const lineClock = (m) => new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: !!S?.settings?.hour12 });
+  const dayLinesOn = () => S?.settings?.dayLines !== false;
+
+  /** Where the time grid's midnight is (px from the top of its body) and how tall a minute is, or null. */
+  function gridScale(body) {
+    const lane0 = body.querySelector('.fc-timegrid-slot-lane[data-time="00:00:00"]'), lane12 = body.querySelector('.fc-timegrid-slot-lane[data-time="12:00:00"]');
+    if (!lane0 || !lane12) return null;
+    const b = body.getBoundingClientRect().top, t0 = lane0.getBoundingClientRect().top;
+    return { top0: t0 - b, perMin: (lane12.getBoundingClientRect().top - t0) / 720 };
+  }
+
+  function queueDayLines() {
+    if (dayLine.queued) return;
+    dayLine.queued = true;
+    // A timer, not an animation frame: those wait while the window is hidden, and the lines would be missing on its return.
+    setTimeout(() => { dayLine.queued = false; drawDayLines(); }, 0);
+  }
+
+  function drawDayLines() {
+    const body = $('#calendar .fc-timegrid-body');
+    for (const el of document.querySelectorAll('#calendar .day-line')) if (!body || !dayLinesOn() || el.parentNode !== body) el.remove();
+    if (!body || !dayLinesOn() || !S) return;
+    const g = gridScale(body);
+    if (!g) return;
+    const axis = body.querySelector('.fc-timegrid-slot-label')?.getBoundingClientRect().width || 48;
+    const d = dayAlarmsOf(S.settings);
+    for (const [kind, label, ic] of DAY_LINES) {
+      let el = body.querySelector(`.day-line[data-kind="${kind}"]`);
+      if (!el) { el = makeDayLine(kind, label, ic); body.append(el); }
+      const m = dayLine.drag?.kind === kind ? dayLine.drag.minutes : lineMinutes(d[kind].at);
+      el.style.top = `${g.top0 + m * g.perMin}px`;
+      el.style.setProperty('--axis-w', `${axis}px`);
+      el.classList.toggle('off', !d[kind].on);
+      el.classList.toggle('picked', dayLine.picked === kind);
+      el.classList.toggle('moving', dayLine.drag?.kind === kind);
+      el.querySelector('.day-line-time').textContent = lineClock(m).replace(/\s?[AP]M$/i, ''); // the sun or moon says which half of the day
+      el.querySelector('.day-line-name').textContent = `${label}${d[kind].on ? '' : ' · alarm off'}`;
+      el.title = `${label}, every day at ${lineClock(m)}${d[kind].on ? '' : ' (its alarm is off)'}. Drag to change it, click for its alarm and review.`;
+    }
+  }
+
+  function makeDayLine(kind, label, ic) {
+    const el = h('div', { class: `day-line day-line-${kind}`, 'data-kind': kind, tabindex: 0, role: 'button', 'aria-label': label },
+      h('span', { class: 'day-line-chip' }, icon(ic), h('span', { class: 'day-line-time' })),
+      h('span', { class: 'day-line-name' }, label));
+    // The calendar's own presses (a new block dragged out, a click that opens one, the swipe to another week) are not this line's.
+    for (const type of ['mousedown', 'touchstart', 'click', 'dblclick', 'contextmenu']) el.addEventListener(type, (e) => e.stopPropagation());
+    el.addEventListener('pointerdown', (e) => dayLineDown(e, kind, el));
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDayLine(kind, el); } });
+    return el;
+  }
+
+  function dayLineDown(e, kind, el) {
+    if (e.button) return;
+    e.stopPropagation();
+    const body = el.parentNode;
+    const g = body && gridScale(body);
+    if (!g) return;
+    // On a touch screen the line itself scrolls the day like the rest of it (a tap picks it); its chip in the hours is what drags.
+    const byChip = !!e.target.closest('.day-line-chip');
+    const touch = e.pointerType === 'touch';
+    const from = lineMinutes(dayAlarmsOf(S.settings)[kind].at);
+    const scroller = body.closest('.fc-scroller');
+    const grab = e.clientY - (body.getBoundingClientRect().top + g.top0 + from * g.perMin);
+    const drag = { kind, from, minutes: from, moved: false, x: e.clientX, y: e.clientY };
+    if (!touch || byChip) { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ } }
+    const move = (ev) => {
+      if (!drag.moved) {
+        if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < (touch ? 8 : 4)) return;
+        if (touch && !byChip) { finish(); return; } // a swipe: the day scrolls
+        drag.moved = true;
+        dayLine.drag = drag;
+        closePopover();
+        document.body.classList.add('moving-day-line');
+      }
+      // Near the top or bottom of the grid, it scrolls on.
+      const area = scroller?.getBoundingClientRect();
+      if (area && ev.clientY < area.top + 24) scroller.scrollTop -= 12;
+      else if (area && ev.clientY > area.bottom - 24) scroller.scrollTop += 12;
+      const now = gridScale(body);
+      const m = (ev.clientY - grab - body.getBoundingClientRect().top - now.top0) / now.perMin;
+      drag.minutes = Math.min(1440 - DAY_LINE_SNAP, Math.max(0, Math.round(m / DAY_LINE_SNAP) * DAY_LINE_SNAP));
+      drawDayLines();
+    };
+    const finish = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', cancel);
+      document.body.classList.remove('moving-day-line');
+      dayLine.drag = null;
+    };
+    const up = () => {
+      const moved = drag.moved;
+      finish();
+      if (!moved) { openDayLine(kind, el); return; }
+      if (drag.minutes === from) { drawDayLines(); return; }
+      moveDayLine(kind, lineTime(drag.minutes));
+    };
+    const cancel = () => { finish(); drawDayLines(); };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', cancel);
+  }
+
+  /** Changes the wake-up or bedtime alarm (its time, on or off, its note): shown at once, put back if it can't be kept. */
+  async function setDayAlarm(kind, patch) {
+    const d = dayAlarmsOf(S.settings);
+    const was = { wake: d.wake, sleep: d.sleep };
+    const next = { ...was, [kind]: { ...d[kind], ...patch } };
+    S.settings.dayAlarms = next;
+    drawDayLines();
+    try {
+      const res = await onyx.settings({ dayAlarms: next });
+      if (res?.settings) S.settings = res.settings;
+      handAlarms(nextRun.items || []);
+      drawDayLines();
+      return true;
+    } catch (err) {
+      S.settings.dayAlarms = was;
+      drawDayLines();
+      fail(err);
+      return false;
+    }
+  }
+
+  async function moveDayLine(kind, to) {
+    const from = dayAlarmsOf(S.settings)[kind].at;
+    if (!await setDayAlarm(kind, { at: to })) return;
+    const name = kind === 'wake' ? 'Wake up' : 'Bedtime';
+    const on = dayAlarmsOf(S.settings)[kind].on;
+    toast(`${name} at ${lineClock(lineMinutes(to))}, every day${on ? '' : ' (its alarm is off: click the line to turn it on)'}`);
+    recordAction(`Moved ${kind === 'wake' ? 'the wake-up time' : 'bedtime'} to ${lineClock(lineMinutes(to))}`,
+      () => setDayAlarm(kind, { at: from }), () => setDayAlarm(kind, { at: to }));
+  }
+
+  /** The review each line opens: the morning, last night's (it holds today's plan); bedtime, tonight's (after midnight, the day just gone). */
+  function dayLineReview(kind) {
+    const now = new Date();
+    return ymd(kind === 'wake' || now.getHours() < 5 ? addDays(now, -1) : now);
+  }
+
+  /** A click on a line: picked, with its card beside it (its time, its alarm, the morning note, its review). */
+  function openDayLine(kind, el) {
+    const d = dayAlarmsOf(S.settings)[kind];
+    const wake = kind === 'wake';
+    dayLine.picked = kind;
+    drawDayLines();
+    const time = h('input', { type: 'time', value: d.at, step: 900,
+      onchange: (e) => { if (/^\d{2}:\d{2}$/.test(e.target.value) && e.target.value !== dayAlarmsOf(S.settings)[kind].at) moveDayLine(kind, e.target.value); } });
+    const ring = toggle(d.on, async (v) => {
+      if (await setDayAlarm(kind, { on: v })) toast(v ? `The ${wake ? 'wake-up' : 'bedtime'} alarm is on: your phone rings at ${lineClock(lineMinutes(dayAlarmsOf(S.settings)[kind].at))}` : `The ${wake ? 'wake-up' : 'bedtime'} alarm is off; the line stays`);
+    });
+    // From the reviews: the plan this morning follows (written last night), or the one tonight's review is for.
+    const plan = wake ? aarRun.yesterday?.plan : aarRun.today?.plan;
+    const planBox = h('div', { class: 'dl-plan' },
+      h('b', null, wake ? "Today's plan" : "Tomorrow's plan"),
+      plan ? h('p', null, plan) : h('small', null, wake ? 'Nothing planned in last night\'s review.' : 'Not written yet: tonight\'s review asks for it.'));
+    const note = wake && h('textarea', { class: 'day-alarm-note', rows: 3, maxlength: 600, spellcheck: true, value: d.note || '',
+      placeholder: 'A note for the morning, e.g. "Phone on the desk. Water, then the first block."',
+      onchange: (e) => setDayAlarm('wake', { note: e.target.value.trim() }).then((ok) => ok && toast(e.target.value.trim() ? 'The note will show when the alarm rings' : 'Note taken off')) });
+    const review = dayLineReview(kind);
+    showPopover(el.querySelector('.day-line-chip').getBoundingClientRect(), [
+      h('div', { class: `dl-head dl-${kind}` }, icon(wake ? 'sun' : 'moon'), h('b', null, wake ? 'Wake up' : 'Bedtime'),
+        h('small', null, 'Every day. Drag the line to move it.')),
+      h('div', { class: 'row' }, icon('clock'), time),
+      h('div', { class: 'row dl-ring' }, icon('bell'),
+        h('span', { class: 'txt' }, h('b', null, 'Alarm on your phone'), h('small', null, 'Full screen, over the lock screen, until you press a button. Turning it off opens the review.')),
+        ring),
+      wake && h('label', { class: 'day-alarm-note-row' }, h('small', null, 'Note on the wake-up screen'), note),
+      planBox,
+      h('div', { class: 'pop-actions' },
+        h('button', { type: 'button', class: 'btn ghost', title: 'Take both lines off the calendar (Settings > General brings them back)',
+          onclick: () => { closePopover(); saveSettings({ dayLines: false }, true).then(() => { drawDayLines(); toast('The lines are off. Settings > General, under Wake-up and bedtime, brings them back.'); }); } }, 'Hide lines'),
+        h('div', { class: 'grow' }),
+        h('button', { type: 'button', class: 'btn primary', onclick: () => { closePopover(); openAar(review); } }, icon('flag'), wake ? "Last night's review" : "Tonight's review")),
+    ], () => { dayLine.picked = null; drawDayLines(); });
+  }
+
+  /** The lines follow the grid: another week or view, a new size, a redraw of the calendar's own parts. */
+  function watchDayLines() {
+    const cal = $('#calendar');
+    new ResizeObserver(queueDayLines).observe(cal);
+    new MutationObserver(() => {
+      const body = cal.querySelector('.fc-timegrid-body');
+      if (dayLinesOn() && body && !body.querySelector(':scope > .day-line')) queueDayLines();
+    }).observe(cal, { childList: true, subtree: true });
+    queueDayLines();
   }
 
   async function refreshPomodoros() {
@@ -2845,9 +3044,11 @@
         if (S.settings.view !== info.view.type) saveSettings({ view: info.view.type }, true);
         miniMonth = calendar.getDate();
         renderMini();
+        queueDayLines();
       },
     });
     calendar.render();
+    watchDayLines();
     explainLocked();
     watchChunkPress();
     if (!MOBILE) chunkHint();
@@ -9501,12 +9702,13 @@
     const d = dayAlarmsOf(s);
     const save = (k, patch) => {
       d[k] = { ...d[k], ...patch };
-      return saveSettings({ dayAlarms: { wake: d.wake, sleep: d.sleep } }, true).then(() => handAlarms(nextRun.items || []));
+      return saveSettings({ dayAlarms: { wake: d.wake, sleep: d.sleep } }, true).then(() => { handAlarms(nextRun.items || []); queueDayLines(); });
     };
     const row = (k, label, hint) => {
-      const time = h('input', { type: 'time', value: d[k].at, disabled: !d[k].on || undefined, onchange: (e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) save(k, { at: e.target.value }); } });
+      // The time can be set with the alarm off too: it is also where its line is on the calendar.
+      const time = h('input', { type: 'time', value: d[k].at, onchange: (e) => { if (/^\d{2}:\d{2}$/.test(e.target.value)) save(k, { at: e.target.value }); } });
       return h('div', { class: 'day-alarm' },
-        toggle(d[k].on, (v) => save(k, { on: v }).then(() => { time.disabled = !v; })),
+        toggle(d[k].on, (v) => save(k, { on: v })),
         h('span', { class: 'day-alarm-label' }, h('b', null, label), h('small', null, hint)),
         time);
     };
@@ -9526,11 +9728,15 @@
       onchange: (e) => save('wake', { note: e.target.value.trim() }).then(() => toast(e.target.value.trim() ? 'The note will show when the alarm rings' : 'Note taken off')) });
     const noteRow = h('label', { class: 'day-alarm-note-row' }, h('small', null, 'Note on the wake-up screen'), note);
     return field('Wake-up and bedtime alarms',
-      `Every day, ${onyx.isPhone ? 'this phone rings' : 'your phone rings (the Onyx app on it)'} full screen, over the lock screen, until you press a button. Turn it off and the review opens. ${onyx.isPhone ? '' : 'Onyx here opens it at the same times. '}Set the times to suit you.`,
+      `Every day, ${onyx.isPhone ? 'this phone rings' : 'your phone rings (the Onyx app on it)'} full screen, over the lock screen, until you press a button. Turn it off and the review opens. ${onyx.isPhone ? '' : 'Onyx here opens it at the same times. '}Set the times to suit you: they are also the red and purple lines across the calendar, which you can drag.`,
       h('div', { class: 'day-alarms' },
         row('wake', 'Wake up', 'Opens last night\'s review, with today\'s plan'),
         noteRow,
         row('sleep', 'Bedtime', 'Opens tonight\'s review: what you did, what could go better, tomorrow\'s plan'),
+        h('div', { class: 'day-alarm day-lines-row' },
+          toggle(s.dayLines !== false, (v) => saveSettings({ dayLines: v }, true).then(queueDayLines)),
+          h('span', { class: 'day-alarm-label' }, h('b', null, 'Show them on the calendar'),
+            h('small', null, 'A red line at wake-up and a purple one at bedtime, across every day. Drag one to change its time; click it for its alarm and review.'))),
         lockCheck));
   }
 
@@ -9671,6 +9877,7 @@
     renderSidebar();
     renderMini();
     renderTasks();
+    queueDayLines();
     if (!$('#modal').hidden && $('.sheet.settings', $('#modal'))) openSettings(settingsTab); // not over a Magic or Hyperfocus sheet
   }
 

@@ -4196,3 +4196,44 @@ body.mobile .us-states { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .day-alarm-note-row { display: flex; flex-direction: column; gap: 4px; padding: 0 0 6px 0; }
 .day-alarm-note-row small { color: var(--muted); }
 .day-alarm-note { width: 100%; box-sizing: border-box; resize: vertical; min-height: 64px; font: inherit; }
+
+/* 1.150.0: the wake-up (red) and bedtime (purple) lines, straight across the time grid like the now line, with
+   a chip in the hours. Drag to move (the chip on a phone), click for the card. Dashed while the alarm is off. */
+.fc .fc-timegrid-body > .day-line {
+  --dl: #ff3b3b; position: absolute; left: 0; right: 0; height: 0; z-index: 5;
+  border-top: 2px solid var(--dl); pointer-events: none; transition: border-color .15s;
+}
+.fc .fc-timegrid-body > .day-line-sleep { --dl: #a970ff; }
+.fc .fc-timegrid-body > .day-line.off { border-top-style: dashed; border-top-color: color-mix(in srgb, var(--dl) 60%, transparent); }
+/* What the pointer takes: a strip a little taller than the line, and the chip. */
+.day-line::before { content: ''; position: absolute; left: var(--axis-w); right: 0; top: -7px; height: 12px; pointer-events: auto; cursor: ns-resize; }
+.day-line-chip {
+  position: absolute; left: 2px; top: 0; transform: translateY(-50%); width: calc(var(--axis-w) - 4px); min-width: 40px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; gap: 3px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--dl); color: #fff; font-size: 10px; font-weight: 650; white-space: nowrap; pointer-events: auto; cursor: ns-resize;
+  box-shadow: 0 1px 6px rgba(0,0,0,.45); touch-action: none; user-select: none;
+}
+.day-line.off .day-line-chip { background: #1b1b20; color: var(--dl); box-shadow: inset 0 0 0 1.5px var(--dl); }
+.day-line-chip .ico { width: 11px; height: 11px; flex: none; }
+.day-line-chip .ico svg { stroke-width: 2.2; }
+.day-line-name {
+  position: absolute; left: calc(var(--axis-w) + 6px); bottom: 2px; font-size: 10px; font-weight: 650; letter-spacing: .3px;
+  color: var(--dl); text-transform: uppercase; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 3px #000;
+}
+.day-line:hover, .day-line.picked, .day-line.moving, .day-line:focus-visible { border-top-width: 3px; }
+.day-line.picked .day-line-chip, .day-line.moving .day-line-chip { box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--dl); }
+.day-line:focus-visible { outline: none; }
+body.moving-day-line, body.moving-day-line * { cursor: ns-resize !important; user-select: none; }
+/* The card a line opens. */
+.dl-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dl-head .ico { color: #ff3b3b; }
+.dl-head.dl-sleep .ico { color: #a970ff; }
+.dl-head b { font-size: 15px; }
+.dl-head small { flex-basis: 100%; color: var(--muted); font-size: 11.5px; }
+.dl-ring { gap: 10px; }
+.dl-ring .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dl-ring .txt small { color: var(--muted); font-size: 11px; }
+.dl-plan { background: var(--raise); border-radius: 10px; padding: 9px 10px; display: flex; flex-direction: column; gap: 3px; }
+.dl-plan b { font-size: 12px; font-weight: 650; }
+.dl-plan p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto; font-size: 12.5px; color: var(--soft); }
+.dl-plan small { color: var(--faint); font-size: 11.5px; }

@@ -2348,7 +2348,7 @@
       editable: e.kind === 'task' ? !!e.movable : e.writable && e.kind === 'event',
       // An entry or a timed task can be stretched by its top or bottom edge.
       durationEditable: (e.kind === 'event' && e.writable) || (e.kind === 'task' && !!e.movable && !e.allDay),
-      classNames: [e.kind === 'task' ? 'is-task' : e.kind === 'goal' ? 'is-goal' : 'is-event', e.kind === 'goal' || e.aware ? '' : 'can-tick', e.aware ? 'is-aware' : '', e.done ? 'is-done' : '', matchesFilter(e.tags) ? '' : 'is-dim', e.offline ? 'is-offline' : '', e.saved ? 'saved-copy' : ''],
+      classNames: [e.kind === 'task' ? 'is-task' : e.kind === 'goal' ? 'is-goal' : 'is-event', e.kind === 'goal' || e.aware ? '' : 'can-tick', e.aware ? 'is-aware' : '', e.done ? 'is-done' : '', matchesFilter(e.tags) ? '' : 'is-dim', e.offline ? 'is-offline' : '', e.unsaved ? 'is-unsaved' : '', e.saved ? 'saved-copy' : ''],
       extendedProps: { src: e },
     };
   }
@@ -5697,13 +5697,14 @@
     const when = t.start ? `${fmtDay(new Date(t.start))}, ${fmtTime(new Date(t.start))}` : t.date ? fmtDay(fromYmd(t.date)) : '';
     // Draggable onto a cluster on the globe (see dropOnGlobe).
     const row = h('div', {
-      class: `task${t.offline ? ' offline' : ''}`, css: { '--c': t.color }, draggable: !MOBILE,
+      class: `task${t.offline ? ' offline' : ''}${t.unsaved ? ' unsaved' : ''}`, css: { '--c': t.color }, draggable: !MOBILE,
       ondragstart: (e) => taskDragStart(t, e), ondragend: taskDragEnd,
     },
       h('button', { class: 'tick', title: 'Mark done (moves it to Archived)', onclick: () => completeTask(t, row) }, icon('check')),
       h('div', { class: 'task-body', onclick: (e) => openTask(t, e.currentTarget.getBoundingClientRect()) },
         h('div', { class: 'task-name' }, t.label),
-        h('div', { class: 'task-meta' }, when && h('span', null, when), callBadge(t),
+        h('div', { class: 'task-meta' }, t.unsaved && h('span', { class: 'not-saved', title: `Turned down: ${t.error || 'it could not be saved'}. Kept on this phone until it is.` }, 'Not saved'),
+          when && h('span', null, when), callBadge(t),
           repeatBadge(t) && h('span', {
             class: 'rep',
             title: t.series && !t.series.managed ? `${seriesText(t.series)}, set in Google Tasks (${t.series.count} open copies)` : `${REPEAT[t.repeat]}: Onyx adds the next one when this is done`,
@@ -15564,10 +15565,22 @@
           refetch(true);
           loadTasks(true);
         }
-        if (o.failed?.length) toast(`${o.failed.length === 1 ? 'A change' : `${o.failed.length} changes`} made offline couldn't be saved: ${o.failed[0].error}`, 'error');
+        if (o.failed?.length) {
+          // Something added here and turned down stays on the phone, marked "Not saved", until it goes (1.151.0).
+          const kept = o.failed.some((f) => f.temp);
+          toast(`${o.failed.length === 1 ? 'A change' : `${o.failed.length} changes`} made offline couldn't be saved: ${o.failed[0].error}${kept ? ' What you added stays on this phone, marked "Not saved".' : ''}`,
+            'error', kept && onyx.retryFailed ? { label: 'Try again', run: () => onyx.retryFailed() } : undefined);
+          if (kept) { refetch(true); loadTasks(true); }
+        }
         if (o.waiting) toast(o.waiting);
         if (o.setUp) toast('This phone now syncs through Google Drive: it keeps working when your PC is off or out of reach.');
       });
+      // Opened with something added here still not saved: said once, with the way to send it again.
+      const unsaved = (onyx.outbox?.().failed || []).filter((f) => f?.temp);
+      if (unsaved.length && onyx.retryFailed) {
+        toast(`${unsaved.length === 1 ? 'Something you added on this phone isn\'t' : `${unsaved.length} things you added on this phone aren't`} saved yet: ${unsaved[0].error}`,
+          'warn', { label: 'Try again', run: () => onyx.retryFailed() });
+      }
     }
     // On the PC: Drive sync turned itself on (on by default), Google's OK for it, and a phone asking to sync that way too.
     onyx.onCloudAuto?.(() => toast('Drive sync is on: your phone and your other PCs now sync through Google, from any network. Settings → Desktops to change it.'));

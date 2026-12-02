@@ -29,7 +29,12 @@ function makePC() {
     },
     'event:delete': async (id) => { pc.events = pc.events.filter((x) => x.id !== id); return true; },
     tasks: async () => ({ tasks: pc.tasks.filter((t) => !t.done).map((t) => ({ ...t })), errors: [] }),
-    'task:create': async (d) => { const t = { ...d, id: `list/${++pc.seq}`, label: d.title, date: d.due || null, done: false }; pc.tasks.push(t); return t; },
+    'task:create': async (d) => {
+      if (pc.signedOut) throw Object.assign(new Error('Google: the sign-in expired. Sign in again in Settings.'), { signin: true });
+      if (pc.refuse) throw new Error(pc.refuse);
+      if (d.listId && !['cal', 'list'].includes(d.listId)) throw new Error('That calendar no longer exists.'); // as hub.js findCalendar says it
+      const t = { ...d, listId: d.listId || 'list', id: `list/${++pc.seq}`, label: d.title, date: d.due || null, done: false }; pc.tasks.push(t); return t;
+    },
     'task:update': async (id, patch) => { const t = pc.tasks.find((x) => x.id === id); if (!t) throw new Error('That task no longer exists.'); return Object.assign(t, patch); },
     'tags:set': async (id, tags) => { if (tags.some((t) => t.includes('!'))) throw new Error('A tag is a word or two.'); return tags; },
     goals: async () => [{ id: 'goal/1', title: 'Learn Arabic', steps: [] }],
@@ -190,6 +195,74 @@ test('tasks too: one added offline shows in the list and on its day; ticked off,
   pc.up = true;
   await phone.syncNow();
   assert.deepEqual(pc.tasks.map((x) => [x.title, x.done]), [['Buy stamps', true]]);
+});
+
+// 1.151.0: two tasks added on the phone vanished once it reached the PC. The PC said "That calendar no
+// longer exists." (a list the phone knew), which the phone took as "deleted meanwhile" and dropped.
+test('tasks added offline in a list the PC does not know: made in the default list, not dropped', async () => {
+  const pc = makePC(), phone = makePhone(pc);
+  pc.up = false;
+  await phone.createTask({ title: 'Call the bank', listId: 'old-list' });
+  await phone.createTask({ title: 'Pay rent', listId: 'old-list', due: '2026-10-22' });
+  pc.up = true;
+  await phone.syncNow();
+  assert.deepEqual(pc.tasks.map((t) => [t.title, t.listId]), [['Call the bank', 'list'], ['Pay rent', 'list']]);
+  assert.equal(phone.outbox().pending, 0);
+  assert.deepEqual(plain(phone.outbox().failed), []);
+  assert.equal(phone.heard.at(-1).sent, 2, 'said as synced');
+});
+
+test('a task the PC turns down stays on the phone, marked not saved; Try again sends it; deleted, it goes', async () => {
+  const pc = makePC(), phone = makePhone(pc);
+  pc.up = false;
+  const t = await phone.createTask({ title: 'Renew passport', listId: 'cal' });
+  const u = await phone.createTask({ title: 'Oops', listId: 'cal' });
+  pc.up = true;
+  pc.refuse = 'Tasks is switched off for this account.';
+  await phone.syncNow();
+  assert.equal(pc.tasks.length, 0);
+  assert.equal(phone.outbox().pending, 0);
+  const last = phone.heard.at(-1);
+  assert.equal(last.failed.length, 2);
+  assert.ok(last.failed.every((f) => f.temp), 'kept whole, so it can go again');
+  const shown = plain((await phone.tasks()).tasks);
+  assert.deepEqual(shown.map((x) => [x.label, x.unsaved, x.error]), [['Renew passport', true, 'Tasks is switched off for this account.'], ['Oops', true, 'Tasks is switched off for this account.']]);
+  await assert.rejects(phone.updateTask(t.id, { title: 'Renew passport soon' }), /isn't saved yet/, 'changed once saved, not lost on the way');
+  await phone.deleteTask(u.id); // not wanted after all: let go, nothing sent
+  assert.deepEqual(plain((await phone.tasks()).tasks.map((x) => x.label)), ['Renew passport']);
+  pc.refuse = null;
+  assert.equal(phone.retryFailed(), 1);
+  await settle();
+  await phone.syncNow();
+  assert.deepEqual(pc.tasks.map((x) => x.title), ['Renew passport']);
+  assert.deepEqual(plain(phone.outbox().failed), []);
+  assert.deepEqual(plain((await phone.tasks()).tasks.map((x) => [x.label, !!x.unsaved])), [['Renew passport', false]]);
+  assert.ok(t.id.startsWith('offline-'));
+});
+
+test('the PC\'s sign-in expired: the task waits on the phone (not turned down), said once, and goes once signed in', async () => {
+  const pc = makePC(), phone = makePhone(pc);
+  pc.up = false;
+  await phone.createTask({ title: 'Book dentist', listId: 'cal' });
+  pc.up = true;
+  pc.signedOut = true;
+  await phone.syncNow();
+  await phone.syncNow();
+  assert.equal(phone.outbox().pending, 1, 'still waiting');
+  assert.deepEqual(plain(phone.outbox().failed), [], 'not taken as turned down');
+  const told = phone.heard.filter((o) => o.waiting);
+  assert.equal(told.length, 1, 'said once');
+  assert.match(told[0].waiting, /sign in to your account again/);
+  pc.signedOut = false;
+  await phone.syncNow();
+  assert.deepEqual(pc.tasks.map((x) => x.title), ['Book dentist']);
+});
+
+test('a change to something deleted meanwhile is still let go quietly; the sign-in errors are marked for the phone', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../src/main/accounts.js'), 'utf8');
+  assert.match(src, /if \(err\.code === 'invalid_grant'\) throw signinError\(/);
+  assert.match(src, /if \(!tok\) throw signinError\(/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../src/main/mcp.js'), 'utf8'), /if \(err\.signin\) return \{ ok: false, error: err\.message, retry: true, signin: true \};/);
 });
 
 test('out of reach, nothing waits on the network: changes and the calendar show at once', async () => {

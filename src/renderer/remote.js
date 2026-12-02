@@ -338,6 +338,12 @@
       throw new Error('This phone is not connected to Onyx on your PC yet.');
     }
     args = remap(args); // something made offline, since made on the PC: its real id
+    // Something the PC turned down (kept here, not saved, 1.151.0) is unknown to the PC: taken away here,
+    // and changed once it is saved, not before (the change would reach the PC for nothing, and be lost).
+    if (QUEUEABLE.has(name) && isTemp(args[0]) && unsaved().some((f) => f.temp === args[0])) {
+      if (/:delete$/.test(name)) return enqueue(name, args);
+      throw new Error('This isn\'t saved yet. Tap Try again to save it first, then change it.');
+    }
     // A change while changes are still waiting goes after them, in order; offline, it waits too
     // (unless this phone works on its own: then they go to the engine, and so does this one).
     if (QUEUEABLE.has(name) && (outbox.length || !online)) {
@@ -403,13 +409,43 @@
   const isTemp = (v) => typeof v === 'string' && v.startsWith('offline-') && !ids[v];
   const saveOutbox = () => { write(OUTBOX, outbox); tellOutbox(); };
 
+  // Something made here (a task, a block) that the PC turned down is never let go (1.151.0): it is kept
+  // whole, still shows (marked not saved), and goes again with "Try again". Before, it was dropped,
+  // and quietly so when the answer read like "not found" (a list the phone knew that the PC didn't).
+  const isUnsaved = (f) => !!f && typeof f.temp === 'string' && Array.isArray(f.args) && /:create$/.test(f.name || '');
+  const unsaved = () => read(FAILED, []).filter(isUnsaved);
+  /** Keeps what was turned down: everything made here, and the last 50 other changes (to look at). */
+  const keepFailed = (list) => write(FAILED, [...list.filter(isUnsaved), ...list.filter((f) => !isUnsaved(f)).slice(-50)]);
+  // An answer that says what the change was for is gone already (deleted on the PC, or in Google, meanwhile).
+  const GONE = /no longer exists|not found|doesn't exist|does not exist|isn't there|\b404\b|\b410\b/i;
+  /**
+   * A change turned down: true to send it again at once. A change to something deleted meanwhile is let
+   * go. Something made here is not: in a list or calendar that is gone, it goes to the default one
+   * instead (once); else it is kept whole (see isUnsaved).
+   */
+  function turnedDown(o, error, failed) {
+    if (!/:create$/.test(o.name)) {
+      if (!GONE.test(error)) failed.push({ name: o.name, error, at: o.at });
+      return false;
+    }
+    const d = o.args?.[0];
+    if (GONE.test(error) && !o.anyList && d && typeof d === 'object' && (d.listId || d.calendarId)) {
+      const { listId, calendarId, ...rest } = d;
+      o.args = [rest, ...o.args.slice(1)];
+      o.anyList = true;
+      return true;
+    }
+    failed.push({ name: o.name, error, at: o.at, op: o.op, temp: o.temp, args: o.args, anyList: !!o.anyList });
+    return false;
+  }
+
   const calOf = (id) => (read(`${CACHE}state`, null)?.calendars || []).find((c) => c.id === id);
   function fakeEvent(o) {
     const d = o.args[0] || {}, cal = calOf(d.calendarId);
     return {
       id: o.temp, kind: 'event', calendarId: d.calendarId, calendarName: cal?.name || '', color: cal?.color || '#8b7cff',
       title: d.blank ? '' : d.title || '(No title)', start: d.start, end: d.end || d.start, allDay: !!d.allDay, notes: d.notes || '', location: d.location || '',
-      tags: d.tags || [], writable: true, recur: d.recur || null, offline: true,
+      tags: d.tags || [], writable: true, recur: d.recur || null, offline: true, ...(o.unsaved ? { unsaved: true, error: o.error } : {}),
     };
   }
   function fakeTask(o) {
@@ -417,20 +453,22 @@
     return {
       id: o.temp, listId: d.listId, listName: cal?.name || '', color: cal?.color || '#f5b83d', provider: cal?.provider || 'google',
       title: d.title || '', label: d.title || '', notes: d.notes || '', due: d.due || null, date: d.due || null, time: null, start: null,
-      done: false, tags: d.tags || [], offline: true,
+      done: false, tags: d.tags || [], offline: true, ...(o.unsaved ? { unsaved: true, error: o.error } : {}),
     };
   }
   const dayAfter = (ymd) => { const d = new Date(`${ymd}T00:00:00`); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const taskEntry = (t) => ({ id: t.id, kind: 'task', calendarId: t.listId, calendarName: t.listName, color: t.color, title: t.label || t.title,
-    start: t.date, end: dayAfter(t.date), allDay: true, done: !!t.done, tags: t.tags || [], writable: true, movable: false, offline: true });
+    start: t.date, end: dayAfter(t.date), allDay: true, done: !!t.done, tags: t.tags || [], writable: true, movable: false, offline: true, ...(t.unsaved ? { unsaved: true } : {}) });
 
   /** What the PC's answer would be with the waiting changes already made: events and tasks show them. */
   function overlay(name, args, value) {
-    if (!outbox.length || !value) return value;
+    // What waits, and what was made here but turned down (kept, shown as not saved: 1.151.0).
+    const waiting = [...unsaved().map((f) => ({ ...f, unsaved: true })), ...outbox];
+    if (!waiting.length || !value) return value;
     if (name === 'events' && Array.isArray(value.events)) {
       let list = value.events.slice();
       const touch = (id, fn) => { list = list.map((e) => (e.id === id || e.seriesId === id ? fn({ ...e }) : e)); };
-      for (const o of outbox) {
+      for (const o of waiting) {
         const [a, b, c] = remap(o.args);
         if (o.name === 'event:create') list.push(fakeEvent(o));
         else if (o.name === 'event:update') touch(a, (e) => ({ ...e, ...Object.fromEntries(['title', 'start', 'end', 'allDay', 'notes', 'location', 'tags', 'calendarId'].filter((k) => b && k in b).map((k) => [k, b[k]])) }));
@@ -465,7 +503,7 @@
     if (name === 'tasks' && Array.isArray(value.tasks)) {
       let list = value.tasks.slice();
       const touch = (id, fn) => { list = list.map((t) => (t.id === id ? fn({ ...t }) : t)); };
-      for (const o of outbox) {
+      for (const o of waiting) {
         const [a, b] = remap(o.args);
         if (o.name === 'task:create') list.push(fakeTask(o));
         else if (o.name === 'task:update') {
@@ -505,6 +543,8 @@
     if (/:delete$/.test(name) && isTemp(args[0])) {
       const t = args[0];
       outbox = outbox.filter((x) => x.temp !== t && !JSON.stringify(x.args).includes(t));
+      const kept = read(FAILED, []);
+      if (kept.some((f) => f?.temp === t)) write(FAILED, kept.filter((f) => f?.temp !== t)); // one turned down, now deleted
       saveOutbox();
       return true;
     }
@@ -545,7 +585,7 @@
           sent++;
         } catch (err) {
           if (isNet(err)) break; // no internet: the rest wait
-          if (!/no longer exists|not found|doesn't exist|does not exist|isn't there|\b404\b|\b410\b/i.test(err?.message || '')) failed.push({ name: o.name, error: err?.message || 'It could not be saved.', at: o.at });
+          if (turnedDown(o, err?.message || 'It could not be saved.', failed)) { write(OUTBOX, [...forPc, ...outbox]); continue; }
         }
         outbox.shift();
         write(OUTBOX, [...forPc, ...outbox]);
@@ -555,7 +595,7 @@
       write(OUTBOX, outbox);
       flushing = false;
     }
-    if (failed.length) write(FAILED, [...read(FAILED, []), ...failed].slice(-50));
+    if (failed.length) keepFailed([...read(FAILED, []), ...failed]);
     tellOutbox({ sent, failed });
   }
 
@@ -587,7 +627,10 @@
           break;
         }
         if (!body.ok && body.retry) { // nothing was made: kept, and tried again with the next round
-          if (!held) waiting = `Your PC couldn't reach the internet just now. ${outbox.length === 1 ? 'A change waits' : `${outbox.length} changes wait`} on this phone and will sync on their own.`;
+          const what = outbox.length === 1 ? 'A change waits' : `${outbox.length} changes wait`;
+          if (!held) waiting = body.signin
+            ? `Onyx on your PC needs you to sign in to your account again (Settings on the PC). ${what} on this phone and will sync once you have.`
+            : `Your PC couldn't reach the internet just now. ${what} on this phone and will sync on their own.`;
           held = true;
           break;
         }
@@ -599,8 +642,9 @@
             write(IDS, ids);
           }
           sent++;
-        } else if (!/no longer exists|not found|doesn't exist|does not exist|isn't there|\b404\b|\b410\b/i.test(body.error || '')) {
-          failed.push({ name: o.name, error: body.error || 'It could not be saved.', at: o.at }); // gone already on the PC: nothing to do
+        } else if (turnedDown(o, body.error || 'It could not be saved.', failed)) {
+          write(OUTBOX, outbox);
+          continue; // made in the default list or calendar instead: at once
         }
         outbox.shift();
         write(OUTBOX, outbox);
@@ -609,7 +653,7 @@
       flushing = false;
     }
     if (sent) held = false;
-    if (failed.length) write(FAILED, [...read(FAILED, []), ...failed].slice(-50));
+    if (failed.length) keepFailed([...read(FAILED, []), ...failed]);
     tellOutbox({ sent, failed, blocked, blockedKey, waiting });
     if (sent) nudgeWidget('outbox:sent');
   }
@@ -989,6 +1033,17 @@
     // The outbox: how many changes wait for the PC, and when they have gone (or one was turned down).
     onOutbox: (fn) => { outboxListeners.add(fn); fn({ pending: outbox.length, online, standalone: own }); ready.then(() => fn({ pending: outbox.length, online, standalone: own })); },
     outbox: () => ({ pending: outbox.length, online, failed: read(FAILED, []) }),
+    // What was made here and turned down (1.151.0): back in the outbox and sent again; how many.
+    retryFailed: () => {
+      const kept = read(FAILED, []);
+      const again = kept.filter(isUnsaved);
+      if (!again.length) return 0;
+      write(FAILED, kept.filter((f) => !isUnsaved(f)));
+      for (const f of again) outbox.push({ op: f.op || newOp(), name: f.name, args: f.args, at: f.at || Date.now(), temp: f.temp, anyList: !!f.anyList });
+      saveOutbox();
+      setTimeout(flush, 0);
+      return again.length;
+    },
     // A look that was already under way may have started before the PC was back: then one more.
     syncNow: async () => { if (!online) await probe(); if (!online) await probe(); return flush(); },
 

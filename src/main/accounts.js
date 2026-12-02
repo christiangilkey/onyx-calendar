@@ -152,11 +152,15 @@ function remove(id) {
 
 const refreshing = new Map();
 
+// A sign-in that has to be renewed (1.151.0): marked, so a change the phone sent waits on the phone
+// for it (mcp.js answers "try again later") rather than being taken as turned down and lost.
+const signinError = (message) => Object.assign(new Error(message), { signin: true });
+
 async function accessToken(acct, force = false) {
   const tok = store.data.secrets.tokens[acct.id];
-  if (!tok) throw new Error(`${acct.label}: not signed in.`);
+  if (!tok) throw signinError(`${acct.label}: not signed in.`);
   if (!force && tok.expires - 60000 > Date.now()) return tok.access;
-  if (!tok.refresh) throw new Error(`${acct.label}: sign in again.`);
+  if (!tok.refresh) throw signinError(`${acct.label}: sign in again.`);
   if (!refreshing.has(acct.id)) {
     const job = (async () => {
       const fields = acct.provider === 'google'
@@ -168,7 +172,7 @@ async function accessToken(acct, force = false) {
         saveAccount(acct.provider, acct.label, fresh);
         return fresh.access_token;
       } catch (err) {
-        if (err.code === 'invalid_grant') throw new Error(`${acct.label}: the sign-in expired. Sign in again in Settings.`);
+        if (err.code === 'invalid_grant') throw signinError(`${acct.label}: the sign-in expired. Sign in again in Settings.`);
         throw err;
       } finally {
         refreshing.delete(acct.id);
@@ -211,4 +215,4 @@ async function authorised(acct, url, { method = 'GET', body, headers = {} } = {}
   }
 }
 
-module.exports = { connectGoogle, connectMicrosoft, addFeed, addSheet, remove, request, newId, accessToken, GOOGLE_SCOPE: GOOGLE.scope };
+module.exports = { connectGoogle, connectMicrosoft, addFeed, addSheet, remove, request, newId, accessToken, signinError, GOOGLE_SCOPE: GOOGLE.scope };

@@ -405,6 +405,9 @@ async function appCall(msg) {
     // The PC's own connection dropped (it couldn't reach Google, say): nothing was made, so the
     // phone keeps the change and sends it again later, rather than taking it as turned down.
     if (err.network) return { ok: false, error: err.message, retry: true };
+    // Its Google (or Microsoft) sign-in needs renewing (1.151.0): nothing was made either, and once
+    // signed in again it will be, so the phone keeps this change too, and says what is needed.
+    if (err.signin) return { ok: false, error: err.message, retry: true, signin: true };
     require('./bugs').noteError(err, msg.name);
     return { ok: false, error: err.message || String(err) };
   }

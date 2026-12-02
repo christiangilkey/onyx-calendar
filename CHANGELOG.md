@@ -2,9 +2,17 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.151.0 · Tasks added on the phone are never lost on the way to the PC
+
+_2026-12-02_
+
+- Fixed: tasks added on the phone while the PC was out of reach could vanish once the phone reached it. If the PC said the task's list didn't exist, the phone took that as "already deleted" and quietly dropped the task. Now the task goes to your default task list instead. Blocks work the same way, going to your default calendar.
+- Anything you add on the phone that the PC turns down now stays on the phone, marked "Not saved" in red. A Try again button sends it again, and Onyx reminds you when you open it. Before, it was dropped after a short message.
+- When the PC's Google sign-in has expired, changes from the phone now wait on the phone instead of being turned down. The phone tells you once to sign in again on the PC, and they sync after that.
+
 ## 1.150.0 · Your wake-up and bedtime as lines across the calendar
 
-_2026-11-30_
+_2026-11-29_
 
 - Wake-up and bedtime now show on the calendar: a red line at your wake-up time and a purple one at bedtime, straight across every day, like the line for now. They're dashed while that alarm is off.
 - Drag a line to change its time, in 15-minute steps (on the phone, drag it by its chip in the hours). Undo puts it back.

@@ -4237,3 +4237,8 @@ body.moving-day-line, body.moving-day-line * { cursor: ns-resize !important; use
 .dl-plan b { font-size: 12px; font-weight: 650; }
 .dl-plan p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto; font-size: 12.5px; color: var(--soft); }
 .dl-plan small { color: var(--faint); font-size: 11.5px; }
+
+/* 1.151.0: added on the phone, turned down by the PC, kept here until it goes (Try again). */
+.task.unsaved { outline-color: rgba(255, 107, 107, .7); }
+.fc .fc-event.is-unsaved { outline-color: rgba(255, 107, 107, .8); }
+.task-meta .not-saved { color: #ff8a8a; font-weight: 600; }

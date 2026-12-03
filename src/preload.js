@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld('onyx', {
   setBlockLinks: (key, items) => call('blockLinks:set', key, items),
   setBridge: (id, text, by) => call('bridge:set', id, text, by),
   aarGet: (day) => call('aar:get', day),
+  cravings: () => call('cravings'),
+  cravingLog: (entry) => call('craving:log', entry),
   aarSet: (day, fields) => call('aar:set', day, fields),
   aarRecent: (limit) => call('aar:recent', limit),
   proofGet: (days) => call('proof:get', days),

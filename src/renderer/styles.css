@@ -4242,3 +4242,49 @@ body.moving-day-line, body.moving-day-line * { cursor: ns-resize !important; use
 .task.unsaved { outline-color: rgba(255, 107, 107, .7); }
 .fc .fc-event.is-unsaved { outline-color: rgba(255, 107, 107, .8); }
 .task-meta .not-saved { color: #ff8a8a; font-weight: 600; }
+
+/* 1.153.0: the craving breaker (app.js openCraving, craving.js). A calm teal, apart from Unstick's orange. */
+.craving-btn .ico svg { stroke: #4fd1c5; }
+.sheet.craving { grid-template-columns: 1fr; width: min(560px, calc(100vw - 32px)); height: auto; max-height: calc(100vh - 48px); }
+.craving-pane { display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.craving-pane .magic-h svg { stroke: #4fd1c5; }
+.cr-record { margin: -4px 0 0; color: var(--muted); font-size: 13.5px; }
+.cr-body { display: flex; flex-direction: column; gap: 12px; }
+.cr-wave { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.cr-ring { position: relative; width: 190px; height: 190px; }
+.cr-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.cr-ring circle { fill: none; stroke-width: 7; }
+.cr-track { stroke: var(--line); }
+.cr-bar { stroke: #4fd1c5; stroke-linecap: round; transition: stroke-dashoffset .5s linear; }
+.cr-read { position: absolute; inset: 0; display: grid; place-items: center; }
+.cr-orb { position: absolute; width: 110px; height: 110px; border-radius: 50%; background: rgba(79, 209, 197, .13); transform: scale(.65); transition: transform 4s ease-in-out; }
+.cr-orb.in { transform: scale(1); transition-duration: 4s; }
+.cr-orb.out { transform: scale(.65); transition-duration: 6s; }
+.cr-digits { position: relative; font-size: 38px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.cr-cue { color: #4fd1c5; font-size: 14px; min-height: 20px; }
+.cr-lede { margin: 0; color: var(--muted); font-size: 13.5px; max-width: 420px; }
+.cr-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.cr-card h5 { margin: 0; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #4fd1c5; }
+.cr-card p { margin: 0; font-size: 14.5px; line-height: 1.5; }
+.cr-card .btn.small { align-self: flex-start; padding: 3px 10px; font-size: 12.5px; }
+.cr-plan { border-color: #4fd1c5; }
+.cr-acts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cr-acts li + li { border-top: 1px solid var(--line); }
+.cr-acts label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
+.cr-acts input { margin-top: 3px; accent-color: #4fd1c5; }
+.cr-acts b { display: block; font-weight: 600; font-size: 14px; }
+.cr-acts small { color: var(--muted); font-size: 12.5px; }
+.cr-acts input:checked + span b { text-decoration: line-through; opacity: .6; }
+.cr-end { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cr-end .btn { justify-content: center; padding: 11px; font-size: 15px; }
+.cr-won { text-align: center; padding: 10px 0 4px; }
+.cr-won svg { width: 40px; height: 40px; stroke: #4fd1c5; }
+.cr-won h4 { margin: 4px 0; font-size: 20px; }
+.cr-won p { margin: 0; color: var(--muted); font-size: 14px; }
+.cr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-chip { border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+.cr-chip.on { border-color: #4fd1c5; background: rgba(79, 209, 197, .15); color: #4fd1c5; }
+.cr-plan-input { width: 100%; }
+.cr-src summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.cr-src ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+.lx-us.lx-crave { background: #2a9d93; color: #04201d; }

@@ -15,6 +15,7 @@
     // 1.144.0: a whiteboard on its stand, with a marker line drawn on it.
     board: '<rect x="3" y="3.5" width="18" height="12.5" rx="1.8"/><path d="M6.8 11.5c1.4-2.6 2.6-3 3.6-1.2s2.4 1.6 3.7-.6 2.4-2 3.1-.9"/><path d="M12 16v2.2M8.5 21l2.2-4.8M15.5 21l-2.2-4.8"/>',
     unstick: '<path d="M13.5 2.5 5 13.5h6l-1 8 8.5-11h-6z"/>',
+    wave: '<path d="M2 10c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3"/><path d="M2 16c2.5 0 2.5-3 5-3s2.5 3 5 3 2.5-3 5-3 2.5 3 5 3"/>',
     waves: '<path d="M3 8c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0"/><path d="M3 13c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0"/><path d="M3 18c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0"/>',
     left: '<path d="M15 6l-6 6 6 6"/>',
     right: '<path d="M9 6l6 6-6 6"/>',
@@ -1060,6 +1061,146 @@
     $('#modal').hidden = false;
     const st = stateId && U.STATES.find((s) => s.id === stateId);
     if (stateId === 'rescue') rescue(); else if (st) showState(st); else home();
+  }
+
+  // ---- The craving breaker (1.153.0, craving.js): for the moment a craving hits, whatever it is for.
+  // No choosing: it opens on a 10-minute timer with a slow breath (in 4, out 6), one way to see the
+  // craving for what it is, things to do right now, and both ways played forward. Then "It passed" or
+  // "I gave in", what set it off, and an if-then plan for next time (cravings.js keeps them).
+  const cravingRun = { timer: null, breath: null, endAt: 0, total: 0, began: 0, reframe: -1 };
+  function stopCraving() {
+    clearInterval(cravingRun.timer);
+    clearInterval(cravingRun.breath);
+    cravingRun.timer = cravingRun.breath = null;
+  }
+  function openCraving() {
+    const K = window.OnyxCraving;
+    if (!K) return;
+    stopCraving();
+    const pane = h('div', { class: 'pane craving-pane' });
+    const close = () => { stopCraving(); closeSettings(); };
+    const record = h('p', { class: 'cr-record' });
+    const showStats = (s) => {
+      if (!s || typeof s !== 'object' || !Number.isFinite(s.beaten)) return;
+      record.textContent = s.beaten || s.slips
+        ? `${s.beaten} ${s.beaten === 1 ? 'craving' : 'cravings'} beaten${s.week ? ` · ${s.week} this week` : ''} · ${s.days} ${s.days === 1 ? 'day' : 'days'} strong`
+        : 'Your first one. Ride it out and it counts.';
+    };
+    const stats = onyx.cravings ? onyx.cravings().catch(() => null) : Promise.resolve(null);
+    stats.then(showStats);
+
+    // The wave: a ring that empties over the minutes, with the breath in the middle.
+    const C = 2 * Math.PI * 52;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 120 120');
+    const circle = (attrs) => { const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); for (const [k, v] of Object.entries(attrs)) c.setAttribute(k, v); return c; };
+    const bar = circle({ cx: 60, cy: 60, r: 52, class: 'cr-bar', 'stroke-dasharray': C, 'stroke-dashoffset': 0 });
+    svg.append(circle({ cx: 60, cy: 60, r: 52, class: 'cr-track' }), bar);
+    const orb = h('div', { class: 'cr-orb' });
+    const digits = h('div', { class: 'cr-digits' }, fmtMS(K.MINUTES * 60000));
+    const cue = h('div', { class: 'cr-cue' }, 'Breathe in…');
+    const more = h('button', { class: 'btn ghost', onclick: () => { cravingRun.endAt = Math.max(cravingRun.endAt, Date.now()) + 5 * 60000; cravingRun.total += 5 * 60000; if (!cravingRun.timer) runTimer(); } }, '+5 minutes');
+    const tick = () => {
+      if (!pane.isConnected) { stopCraving(); return; } // closed another way (Esc, the backdrop)
+      const left = cravingRun.endAt - Date.now();
+      digits.textContent = fmtMS(left);
+      bar.setAttribute('stroke-dashoffset', String(C * (1 - Math.max(0, left) / cravingRun.total)));
+      if (left <= 0) {
+        clearInterval(cravingRun.timer);
+        cravingRun.timer = null;
+        digits.textContent = '0:00';
+        cue.textContent = 'Time. How strong is it now?';
+        clearInterval(cravingRun.breath);
+        cravingRun.breath = null;
+        orb.classList.remove('in', 'out');
+      }
+    };
+    const runTimer = () => {
+      clearInterval(cravingRun.timer);
+      cravingRun.timer = setInterval(tick, 500);
+      tick();
+      if (!cravingRun.breath) {
+        let at = 0; // a 10-second breath: in for 4, out for 6
+        const step = () => {
+          if (!pane.isConnected) { stopCraving(); return; }
+          const inn = at % 10 < 4;
+          cue.textContent = inn ? 'Breathe in…' : 'Breathe out, slowly…';
+          orb.classList.toggle('in', inn);
+          orb.classList.toggle('out', !inn);
+          at++;
+        };
+        step();
+        cravingRun.breath = setInterval(step, 1000);
+      }
+    };
+
+    // See it for what it is: a different one each time it opens, and another on a tap.
+    cravingRun.reframe = (cravingRun.reframe + 1 + Math.floor(Math.random() * (K.REFRAMES.length - 1))) % K.REFRAMES.length;
+    const reframe = h('p', null, K.REFRAMES[cravingRun.reframe]);
+    const another = h('button', { class: 'btn ghost small', onclick: () => { cravingRun.reframe = (cravingRun.reframe + 1) % K.REFRAMES.length; reframe.textContent = K.REFRAMES[cravingRun.reframe]; } }, 'Another');
+    const card = (title, ...kids) => h('div', { class: 'cr-card' }, h('h5', null, title), ...kids);
+    const lastPlan = h('div', { class: 'cr-card cr-plan', hidden: true });
+    stats.then((s) => { if (s?.plan) { lastPlan.replaceChildren(h('h5', null, 'Your plan'), h('p', null, s.plan)); lastPlan.hidden = false; } });
+
+    const ride = () => [
+      h('div', { class: 'cr-wave' }, h('div', { class: 'cr-ring' }, svg, h('div', { class: 'cr-read' }, orb, digits)), cue,
+        h('p', { class: 'cr-lede' }, "A craving rises, peaks and falls like a wave, usually within minutes. Don't fight it and don't obey it: watch it pass."), more),
+      lastPlan,
+      card('See it for what it is', reframe, another),
+      card('Do one now', h('ul', { class: 'cr-acts' }, K.ACTIONS.map(([what, why]) => h('li', null,
+        h('label', null, h('input', { type: 'checkbox' }), h('span', null, h('b', null, what), h('small', null, why))))))),
+      card('Play it forward', h('p', null, K.FORWARD.give), h('p', null, K.FORWARD.ride)),
+      h('div', { class: 'cr-end' },
+        h('button', { class: 'btn primary', onclick: () => finish('passed') }, icon('check'), 'It passed'),
+        h('button', { class: 'btn', onclick: () => finish('slip') }, 'I gave in')),
+      h('details', { class: 'cr-src' }, h('summary', null, 'Where this comes from'), h('ul', null, K.SOURCES.map((s) => h('li', null, s)))),
+      h('p', { class: 'us-note' }, 'A self-help tool, not medical treatment. Stopping heavy drinking or some drugs suddenly can be dangerous: talk to a doctor first. If a craving comes with thoughts of harming yourself, call your local emergency number or a crisis line.'),
+    ];
+
+    // After: what set it off, and the if-then plan for next time.
+    function finish(outcome) {
+      const secs = Math.round((Date.now() - cravingRun.began) / 1000);
+      stopCraving();
+      const picked = new Set();
+      const plan = h('input', { type: 'text', class: 'cr-plan-input', placeholder: K.PLANS[0], maxlength: 300 });
+      const chips = h('div', { class: 'cr-chips' }, K.TRIGGERS.map((t) => h('button', { type: 'button', class: 'cr-chip', onclick: (e) => {
+        if (picked.has(t)) picked.delete(t); else picked.add(t);
+        e.currentTarget.classList.toggle('on', picked.has(t));
+      } }, t)));
+      const done = h('button', { class: 'btn primary', onclick: async () => {
+        done.disabled = true;
+        try {
+          const s = await onyx.cravingLog({ outcome, triggers: [...picked], plan: plan.value, secs, at: cravingRun.began });
+          showStats(s);
+          toast(outcome === 'passed' ? 'Craving beaten. It counts.' : 'Logged. Back on track.');
+          close();
+        } catch (err) {
+          done.disabled = false;
+          fail(err);
+        }
+      } }, outcome === 'passed' ? 'Done' : 'Back on track');
+      body.replaceChildren(
+        outcome === 'passed'
+          ? h('div', { class: 'cr-won' }, icon('check'), h('h4', null, 'Craving beaten'), h('p', null, 'That was the habit losing its grip. The next one will be weaker.'))
+          : h('div', { class: 'cr-won slip' }, h('h4', null, 'Logged, no shame'), h('p', null, K.SLIP)),
+        card('What set it off? (optional)', chips),
+        card('Next time', h('p', { class: 'hint' }, 'One line: "If … then I …". It shows here the next time a craving hits.'), plan),
+        h('div', { class: 'cr-end' }, done, h('button', { class: 'btn ghost', onclick: close }, 'Skip')));
+      body.scrollTop = 0;
+    }
+
+    const body = h('div', { class: 'cr-body' }, ...ride());
+    pane.append(
+      h('button', { class: 'icon-btn close', onclick: close }, icon('x')),
+      h('h3', { class: 'magic-h' }, icon('wave'), 'Ride it out'),
+      record,
+      body);
+    $('#modal').replaceChildren(h('div', { class: 'sheet craving' }, pane));
+    $('#modal').hidden = false;
+    cravingRun.total = K.MINUTES * 60000;
+    cravingRun.began = Date.now();
+    cravingRun.endAt = cravingRun.began + cravingRun.total;
+    runTimer();
   }
 
   // ---- the daily after-action review (1.143.0, src/main/aar.js)
@@ -10183,7 +10324,7 @@
     const PARTS = home
       ? { clock: 'Clock and date', onyx: 'Now and next', shortcuts: 'Shortcuts', widgets: 'Widgets', apps: 'Your apps', noise: 'Noise machine' }
       // The lock screen's calendar cards, each a part of its own (OnyxPanel.PARTS); onyx is all four as one, from a phone app before 1.133.0.
-      : { clock: 'Clock and date', now: 'Now and next', plan: "Today's plan (review)", goals: 'Goals', quick: 'Add a task', day: 'Today', unstick: 'Unstick', onyx: 'Calendar', shortcuts: 'Shortcuts', music: 'Now playing', notifications: 'Notifications', noise: 'Noise machine' };
+      : { clock: 'Clock and date', now: 'Now and next', plan: "Today's plan (review)", goals: 'Goals', quick: 'Add a task', day: 'Today', unstick: 'Unstick', craving: 'Craving breaker', onyx: 'Calendar', shortcuts: 'Shortcuts', music: 'Now playing', notifications: 'Notifications', noise: 'Noise machine' };
     const KINDS = { link: 'Link', app: 'App', file: 'File' };
     let setup = null, apps = null;
     // D.editing: the shortcut in the form (a copy), its place (-1: new) and its screen. It is kept outside this
@@ -10310,6 +10451,8 @@
         plan: h('div', { class: 'lx-panel' }, card(label("Today's plan", C.green),
           txt(firstLine(aarRun.yesterday?.plan) || 'Your plan from last night\'s review shows here', 15, aarRun.yesterday?.plan ? C.text : C.muted, 'lx-b'))),
         unstick: h('div', { class: 'lx-unstick' }, h('span', { class: 'lx-us' }, '⚡ Unstick'), h('span', { class: 'lx-us soft' }, "Don't make me choose")),
+        // 1.153.0: the craving breaker's button (ReviewParts.craving).
+        craving: h('div', { class: 'lx-unstick' }, h('span', { class: 'lx-us lx-crave' }, '〰 Craving? Ride it out')),
         widgets: h('div', { class: 'lx-ghost lx-widget' }, txt('WIDGETS', 11, C.muted, 'lx-caps'), txt('The ones you add', 15, C.text, 'lx-b')),
         apps: h('div', { class: 'lx-apps' }, Array.from({ length: 8 }, () => h('span'))),
       };
@@ -15043,7 +15186,7 @@
     const bar = $('#titlebar');
     const strip = h('div', { id: 'top-tools', class: 'top-tools', role: 'toolbar', 'aria-label': 'Onyx' });
     $('.nav', bar).after(strip);
-    strip.append(...['pomo-timer', 'noise-btn', 'unstick-btn', 'aar-btn', 'cal-home', 'globe-toggle', 'board-toggle', 'bridge-btn', 'undo-btn', 'update-btn', 'refresh', 'toggle-tasks', 'open-settings']
+    strip.append(...['pomo-timer', 'noise-btn', 'unstick-btn', 'craving-btn', 'aar-btn', 'cal-home', 'globe-toggle', 'board-toggle', 'bridge-btn', 'undo-btn', 'update-btn', 'refresh', 'toggle-tasks', 'open-settings']
       .map((id) => document.getElementById(id)).filter(Boolean));
     const edges = () => {
       const max = strip.scrollWidth - strip.clientWidth;
@@ -15097,6 +15240,9 @@
     $('#unstick-btn').append(icon('unstick'));
     $('#unstick-btn').setAttribute('aria-label', 'Unstick');
     $('#unstick-btn').onclick = () => openUnstick();
+    $('#craving-btn').append(icon('wave'));
+    $('#craving-btn').setAttribute('aria-label', 'Craving? Ride it out');
+    $('#craving-btn').onclick = () => openCraving();
     $('#aar-btn').append(icon('flag'));
     $('#aar-btn').onclick = openAarNow;
     if (onyx.newSticky) {
@@ -15497,6 +15643,7 @@
       closeDrawers();
       // From the lock screen (1.145.0, ReviewParts): Unstick, or a day's after-action review.
       if (d.view === 'unstick') { openUnstick(d.state || ''); return; }
+      if (d.view === 'craving') { openCraving(); return; } // 1.153.0: the lock screen's Craving? button
       if (d.view === 'aar') { openAar(/^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : ymd(new Date())); return; }
       if (d.view === 'globe') {
         if (!graph.on) toggleGlobe();

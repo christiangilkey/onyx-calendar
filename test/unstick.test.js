@@ -31,7 +31,7 @@ test("every state leads to cards that exist, each with steps, evidence and real 
 test('the button opens it on the PC and the phone, and it ships in the phone and web builds', () => {
   const app = read('src/renderer/app.js');
   assert.match(app, /\$\('#unstick-btn'\)\.onclick = \(\) => openUnstick\(\);/);
-  assert.match(app, /'noise-btn', 'unstick-btn', 'aar-btn'/);
+  assert.match(app, /'noise-btn', 'unstick-btn', 'craving-btn', 'aar-btn'/);
   assert.match(read('src/renderer/index.html'), /<script src="unstick\.js"><\/script>/);
   assert.match(read('scripts/build-mobile.js'), /'unstick\.js'/);
   assert.match(app, /if \(stateId === 'rescue'\) rescue\(\); else if \(st\) showState\(st\); else home\(\);/);

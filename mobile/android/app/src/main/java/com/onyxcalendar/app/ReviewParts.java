@@ -26,15 +26,16 @@ import java.util.function.Consumer;
  *   <li><b>unstick</b>: for when you know what to do and can't start. Unstick opens the kit, and
  *   "Don't make me choose" goes straight to its three steps.</li>
  * </ul>
- * Each tap unlocks first, then opens Onyx there (onyx://open?view=aar|unstick).
+ * And since 1.153.0 <b>craving</b>: "Craving? Ride it out", the craving breaker (app.js openCraving).
+ * Each tap unlocks first, then opens Onyx there (onyx://open?view=aar|unstick|craving).
  */
 final class ReviewParts {
-    private static final int GREEN = 0xFF5FD38D, ORANGE = 0xFFFF7B3A, AMBER = 0xFFF5B83D;
+    private static final int GREEN = 0xFF5FD38D, ORANGE = 0xFFFF7B3A, AMBER = 0xFFF5B83D, TEAL = 0xFF4FD1C5;
     private static final int EVENING = 19;
 
     private final Context ctx;
     private final Consumer<String> open; // the link's query, e.g. "view=aar&date=2026-11-26"
-    final LinearLayout plan, unstick;
+    final LinearLayout plan, unstick, craving;
     private final TextView planHead, planText, planFoot;
 
     ReviewParts(Context ctx, Consumer<String> open) {
@@ -65,6 +66,14 @@ final class ReviewParts {
         unstick.addView(main, a);
         unstick.addView(rescue, b);
         unstick.setPadding(0, dp(10), 0, 0);
+
+        // The craving breaker (1.153.0): one tap, no choosing, straight to the timer.
+        craving = new LinearLayout(ctx);
+        craving.setOrientation(LinearLayout.HORIZONTAL);
+        TextView crave = pill("〰  Craving? Ride it out", TEAL, 0xFF04201D);
+        crave.setOnClickListener(v -> open.accept("view=craving"));
+        craving.addView(crave, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        craving.setPadding(0, dp(10), 0, 0);
     }
 
     /** Drawn again each time the panel shows: the plan from the PC's last answer (LauncherData.fetch). */

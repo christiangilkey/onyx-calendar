@@ -53,6 +53,7 @@
     { ...ev('g1/family', 'Leave', 3, 0, 0, 0, 0, {}, ['family']), allDay: true, start: ymd(day(3)), end: ymd(day(5)) },
   ];
   const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const mockCravings = Array.from({ length: 14 }, () => ({ outcome: 'passed', triggers: [] }));
   const mockAars = { [ymdOf(new Date(Date.now() - 86400000))]: { did: '- Gym (7:00 AM)\n- Grant draft, intro done', better: 'Opened email before the first block and lost 40 minutes.', plan: 'Phone in the drawer, then grant section 2 at 9:00.\nEmail only after lunch.', at: Date.now() - 50000000, updated: Date.now() - 50000000 } };
   let tasks = [
     { id: 'g1/tl~main/in1', title: 'Renew car insurance', label: 'Renew car insurance', arrived: true, provider: 'google', listName: 'My Tasks', date: null, time: null, start: null, call: null, notes: 'Quote from the broker is in my email.' },
@@ -887,6 +888,8 @@
     suggestBridge: async (title) => { await new Promise((r) => setTimeout(r, 400)); return `Open "${title}" and finish the half-written first line.`; },
     // The after-action review (aar.js), kept for this visit; yesterday's has a plan to show.
     aarGet: async (day) => mockAars[day] || null,
+    cravings: async () => ({ beaten: mockCravings.filter((c) => c.outcome === 'passed').length, week: 3, slips: mockCravings.filter((c) => c.outcome === 'slip').length, lastSlip: null, days: 6, plan: mockCravings.findLast((c) => c.plan)?.plan || '', triggers: [] }),
+    cravingLog: async (e) => { mockCravings.push({ ...e, at: Date.now() }); return onyx.cravings(); },
     aarSet: async (day, f) => { const r = { ...mockAars[day], ...f, updated: Date.now() }; if (!['did', 'better', 'plan'].some((k) => String(r[k] || '').trim())) { delete mockAars[day]; return null; } mockAars[day] = r; return r; },
     aarRecent: async () => Object.entries(mockAars).map(([day, r]) => ({ day, ...r })),
     proofGet: async () => {

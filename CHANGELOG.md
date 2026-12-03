@@ -2,6 +2,18 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.153.0 · The craving breaker, one tap from the lock screen
+
+_2026-12-03_
+
+- New: Craving? Ride it out. When a craving hits, for anything, one tap opens it with no questions first. It starts a 10-minute timer with a slow breath (in for 4, out for 6), because a craving rises, peaks and fades like a wave. Need longer? +5 minutes.
+- See it for what it is: a short reframe, different each time, built on Allen Carr's ideas. The craving is the last dose wearing off, not a need, and you aren't giving anything up. Tap Another for the next one.
+- Do one now: things shown to cut cravings, each with why it works. Move for 5 minutes, leave the room, picture a place you love in detail, play a puzzle game, cold water, a glass of water, text someone, or do the next small thing on your plan.
+- Play it forward: where giving in leads, and where riding it out leads.
+- Then It passed or I gave in. Pick what set it off if you like (hungry, angry, lonely, tired, bored, stressed...), and write a one-line if-then plan for next time. It shows at the top the next time a craving hits.
+- It counts how many cravings you've beaten, how many this week, and how many days since the last slip. A slip is logged without shame. Your log syncs between your PCs, phone and the web.
+- On the phone's lock screen: a "Craving? Ride it out" button (Settings → Home & lock screen to move or hide it). On the PC and on the web: the wave button in the top bar.
+
 ## 1.152.0 · Onyx on the web shows your calendar even when its Google sign-in has run out
 
 _2026-12-03_

@@ -311,11 +311,14 @@ public class LockPanelActivity extends Activity implements OnyxPanel.Host {
         planPart.addView(review.plan);
         LinearLayout unstickPart = section();
         unstickPart.addView(review.unstick);
+        LinearLayout cravingPart = section();
+        cravingPart.addView(review.craving);
 
         java.util.Map<String, View> parts = new java.util.HashMap<>();
         parts.put("clock", clockPart);
         parts.put("plan", planPart);
         parts.put("unstick", unstickPart);
+        parts.put("craving", cravingPart);
         for (String p : OnyxPanel.PARTS) {
             LinearLayout s = section();
             s.addView(panel.part(p));
@@ -339,6 +342,7 @@ public class LockPanelActivity extends Activity implements OnyxPanel.Host {
         if (!LockLayout.shows(layout, "noise")) { noisePart.setVisibility(View.GONE); noise = null; }
         if (!LockLayout.shows(layout, "plan")) planPart.setVisibility(View.GONE);
         if (!LockLayout.shows(layout, "unstick")) unstickPart.setVisibility(View.GONE);
+        if (!LockLayout.shows(layout, "craving")) cravingPart.setVisibility(View.GONE);
 
         TextView unlock = new TextView(this);
         unlock.setText("︿  Unlock");

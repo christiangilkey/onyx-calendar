@@ -2,6 +2,14 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.155.0 · Warriors with grit
+
+_2026-12-03_
+
+- Warrior of the day now shows warriors in the thick of it: charges, last stands, clashes and survivors after battle, in place of the calm portraits and ceremonies. There's no gore.
+- 89 pictures, 55 of them new: Lady Butler's The Roll Call, the Charge of the Light Brigade, Gérôme's Pollice Verso, Meissonier's 1814, Arbo's Stiklestad and Stamford Bridge, Matejko's Grunwald, Kuniyoshi and Yoshitoshi samurai battles, Cannae, Zama, Thermopylae, Culloden, Sobieski at Vienna, Zulu and Mongol charges, haka and more. All are public domain or CC0, from Wikimedia Commons.
+- Grittier quotes too: Marcus Aurelius on life being "more like wrestling than dancing", Seneca's "Fire tests gold", Roosevelt's man in the arena "marred by dust and sweat and blood", a Spartan king on not asking how many the enemy are, and the Hagakure.
+
 ## 1.154.0 · Warrior of the day on your lock screen
 
 _2026-12-03_

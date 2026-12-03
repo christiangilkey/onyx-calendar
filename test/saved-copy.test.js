@@ -49,6 +49,6 @@ test('getEvents falls back to the copy and says so; the window shows a bar that 
   assert.match(app, /isn't showing: \$\{why\}, and there is no saved copy yet\./);
   assert.match(app, /e\.saved \? 'saved-copy' : ''/);
   assert.match(read('src/renderer/index.html'), /<div id="saved-bar" hidden><\/div>/);
-  // The copy stays on this device: it is not one of the parts that sync between devices.
-  assert.doesNotMatch(read('src/main/sync.js'), /keptEvents|keptTasks/);
+  // Shared since 1.152.0: a browser or phone whose own sign-in ran out shows what any device last read (engine.test.js).
+  assert.match(read('src/main/sync.js'), /keptEvents: MAP, keptTasks: MAP,/);
 });

@@ -2,8 +2,18 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
+  "version": "1.152.0",
+  "date": "2026-12-03",
+  "title": "Onyx on the web shows your calendar even when its Google sign-in has run out",
+  "items": [
+   "Fixed: Onyx on the web showed an empty calendar once its Google sign-in ran out. It couldn't read your calendar, and it couldn't fetch the PC's renewed sign-in from Google Drive either, because that needs a sign-in too. It also had no saved copy to show.",
+   "The saved copy of your calendars and task lists now syncs through Google Drive between your PCs, phones and browsers. Any of them can show what the last device read, marked as a saved copy, while its own sign-in is out of date.",
+   "Renewing keeps everything. When the sign-in runs out, the bar at the top says so, and Settings shows how to renew it. On your PC, open Settings → Desktops and copy the setup link under Onyx on the web. Open it in the browser, or paste it there, and type the sync code. Nothing kept in the browser is lost. A browser set up with its own Google sign-in can also just sign in with Google again."
+  ]
+ },
+ {
   "version": "1.151.0",
-  "date": "2026-12-02",
+  "date": "2026-12-01",
   "title": "Tasks added on the phone are never lost on the way to the PC",
   "items": [
    "Fixed: tasks added on the phone while the PC was out of reach could vanish once the phone reached it. If the PC said the task's list didn't exist, the phone took that as \"already deleted\" and quietly dropped the task. Now the task goes to your default task list instead. Blocks work the same way, going to your default calendar.",

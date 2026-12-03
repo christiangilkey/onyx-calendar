@@ -76,6 +76,8 @@ async function info() {
   const c = cloud().info();
   return {
     on: true, since: own.since, account: c.account, state: c.state, error: c.error, last: c.last, code: cloud().code(),
+    ownClient: !!own.client, // set up with its own Google sign-in: it can sign in again by itself
+    expired: /sign-in expired|sign in again|not signed in|invalid_grant/i.test(c.error || ''),
     pcs: c.peers.filter((p) => !/^(phone|web)-/.test(p.id)), others: c.peers.filter((p) => /^(phone|web)-/.test(p.id)),
   };
 }
@@ -99,8 +101,24 @@ async function join(blob, code) {
     throw new Error('That sync code does not match. Check it in Onyx on your PC: Settings → Desktops.');
   }
   if (!h?.account?.id || !h.token?.refresh) throw new Error('That setup is incomplete. Make a new one on the PC.');
-  if (isOn()) await leave();
   const d = store.data;
+  // Set up already, with this same sync code (1.152.0): a new setup link renews the sign-in that ran
+  // out, and nothing kept here is lost. (Its sign-in expired, it couldn't read Drive to get the PC's
+  // new one: this is how the new one reaches it.)
+  if (isOn() && d.secrets.cloudCode === n) {
+    if (!d.accounts.some((a) => a.id === h.account.id)) d.accounts.push(h.account);
+    d.secrets.tokens = { ...(d.secrets.tokens || {}), [h.account.id]: h.token };
+    if (h.google?.clientId) d.google = { ...(d.google || {}), clientId: h.google.clientId };
+    if (h.clientSecret) d.secrets.googleClientSecret = h.clientSecret;
+    await store.flush();
+    await cloud().syncNow().catch(() => {});
+    hub().invalidate();
+    await hub().refreshCalendars().catch(() => {});
+    await store.flush();
+    tell({ changed: ['all'] });
+    return info();
+  }
+  if (isOn()) await leave();
   d.accounts = [h.account];
   d.secrets.tokens = { [h.account.id]: h.token };
   d.google = { ...(d.google || {}), clientId: h.google?.clientId || '' };

@@ -207,6 +207,54 @@ test('the engine joins a PC through Drive, and their changes reach each other', 
   assert.equal(await engine.boot(), false);
 });
 
+// 1.152.0: Onyx on the web showed nothing. Its copy of the Google sign-in had run out (7-day tokens), so it
+// could read neither the calendar nor Drive (where the PC's renewed sign-in was), and it had no saved copy.
+test('a browser whose sign-in ran out shows the PC\'s saved copy; a new setup link renews it, keeping everything', async () => {
+  const files = new Map();
+  const pc = pcWith(files);
+  pc.data.calendars = { 'g-pc': [{ rawId: 'cal1', kind: 'calendar', name: 'Main', color: '#4f8cff', writable: true }] };
+  const soon = new Date(Date.now() + 2 * 3600e3); soon.setMinutes(0, 0, 0);
+  const dentist = { id: 'g-pc/cal1/x1', calendarId: 'g-pc/cal1', calendarName: 'Main', color: '#4f8cff', kind: 'event', title: 'Dentist',
+    start: soon.toISOString(), end: new Date(soon.getTime() + 3600e3).toISOString(), allDay: false, location: '', notes: '', link: '', recur: null, seriesId: null };
+  pc.data.keptEvents = { 'g-pc/cal1': { at: Date.now(), to: Date.now() + 30 * 86400e3, items: [dentist] } }; // what the PC last read
+  await pc.c.enable('me@gmail.com');
+  const code = pc.c.code();
+
+  const google = fakeGoogle(files);
+  let expired = false;
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const fetchFake = async (url, init = {}) => {
+    const u = new URL(url);
+    if (expired && u.hostname === 'oauth2.googleapis.com') return json({ error: 'invalid_grant', error_description: 'Token has been expired or revoked.' }, 400);
+    if (expired && /googleapis\.com$/.test(u.hostname)) return json({ error: { message: 'Invalid Credentials' } }, 401);
+    if (u.pathname.endsWith('/calendarList')) return json({ items: [{ id: 'cal1', summary: 'Main', accessRole: 'owner' }] });
+    return google.fetchFake(url, init);
+  };
+  const engine = browser(fetchFake);
+  await engine.join(await pc.c.handoff(), code);
+  await engine.call('note:create', [{ title: 'Kept in the browser', body: '' }]);
+
+  expired = true; // a week later
+  const range = [new Date(soon.getTime() - 3600e3).toISOString(), new Date(soon.getTime() + 5 * 3600e3).toISOString()];
+  const shown = await engine.call('events', range);
+  assert.deepEqual(shown.events.filter((e) => e.kind === 'event').map((e) => e.title), ['Dentist'], 'the PC\'s saved copy, not nothing');
+  assert.ok(shown.errors.some((e) => /sign-in expired/.test(e)), 'and why');
+  assert.deepEqual(shown.saved.map((s) => s.account), ['me@gmail.com'], 'marked as the saved copy');
+  await engine.syncNow();
+  assert.equal((await engine.info()).expired, true, 'the web app knows to ask for a renewal');
+
+  // The PC signs in again and makes a new setup link: opened here with the same code, nothing is lost.
+  expired = false;
+  const before = files.size;
+  const info = await engine.join(await pc.c.handoff(), code);
+  assert.equal(info.on, true);
+  assert.equal(info.expired, false);
+  assert.equal(files.size, before, 'the same device, not a new one');
+  assert.ok(JSON.stringify(await engine.call('globe')).includes('Kept in the browser'), 'what was made in the browser is still here');
+  await pc.c.sync();
+  assert.ok(pc.data.notes.some((n) => n.title === 'Kept in the browser'), 'and reaches the PC');
+});
+
 test('the PC only hands off with Drive sync on and the account signed in', async () => {
   const files = new Map();
   const pc = pcWith(files);

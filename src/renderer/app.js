@@ -2254,8 +2254,44 @@
       ...missing.map((a) => `${a} isn't showing: ${why}, and there is no saved copy yet.`),
     ];
     bar.replaceChildren(h('span', { class: 'saved-what' }, icon('shield'), h('span', null, lines.join('  '))),
-      expiredSignIns.size ? h('button', { class: 'btn', onclick: () => openSettings(MOBILE ? SET_HOME : 'calendars') }, onyx.isPhone ? 'How to fix' : 'Sign in again') : null);
+      expiredSignIns.size ? h('button', { class: 'btn', onclick: () => openSettings(MOBILE ? SET_HOME : 'calendars') }, onyx.isWeb ? 'Renew sign-in' : onyx.isPhone ? 'How to fix' : 'Sign in again') : null);
     bar.hidden = false;
+  }
+
+  /**
+   * Onyx on the web whose own copy of the sign-in ran out (1.152.0). It can't fetch the PC's new one from
+   * Drive (that needs a sign-in too), so it takes a new setup link from the PC, or signs in again itself
+   * when it was set up with its own Google client. Nothing kept in the browser is lost either way.
+   */
+  function webRenew() {
+    const box = h('div', { class: 'web-renew' });
+    const said = h('p', { class: 'problem', hidden: true });
+    const link = h('input', { type: 'text', placeholder: 'Paste the setup link from your PC', spellcheck: false, autocomplete: 'off' });
+    const code = h('input', { type: 'text', class: 'code-input', placeholder: 'Sync code: ABCD-EFGH-JKLM-NPQR', spellcheck: false, autocomplete: 'off', maxlength: 19 });
+    const go = h('button', { class: 'btn primary', type: 'submit' }, 'Renew');
+    const form = h('form', { class: 'connect-form', onsubmit: async (e) => {
+      e.preventDefault();
+      const blob = new URLSearchParams(String(link.value).replace(/^[^#]*#/, '')).get('setup') || String(link.value).trim();
+      if (!blob) { said.textContent = 'Paste the setup link from your PC first.'; said.hidden = false; return; }
+      go.disabled = true;
+      go.textContent = 'Renewing…';
+      try {
+        await onyx.standalone.setUp(code.value, blob);
+        location.reload();
+      } catch (err) {
+        said.textContent = err.message;
+        said.hidden = false;
+        go.disabled = false;
+        go.textContent = 'Renew';
+      }
+    } }, link, code, go);
+    box.append(
+      h('p', { class: 'hint' }, 'Until then, this browser shows the saved copy. To renew it: on your PC, open Onyx, then Settings → Desktops. Under Onyx on the web, copy the setup link, and paste it here with the sync code. Nothing kept here is lost.'),
+      said, form);
+    onyx.standalone?.info().then((i) => {
+      if (i.ownClient) box.prepend(h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => onyx.standalone.signIn().catch(fail) }, 'Sign in with Google again')));
+    }).catch(() => {});
+    return box;
   }
 
   /** At the top of Settings while a sign-in has expired: who, and the way to sign in again. */
@@ -2268,7 +2304,8 @@
     return h('div', { class: 'card signin-card' },
       h('h4', null, icon('shield'), 'Sign in again', h('span', { class: 'badge warn' }, 'Expired')),
       h('p', null, `The sign-in for ${who.join(', ')} expired, so its calendars and tasks can't load until you sign in again.`),
-      onyx.isPhone
+      onyx.isWeb ? webRenew()
+      : onyx.isPhone
         ? h('p', { class: 'hint' }, 'Signing in happens on your PC, in its browser: open Settings in Onyx on the PC, and press Sign in again at the top.')
         : h('div', { class: 'row' },
           google.length > 0 && h('button', { class: 'btn primary', onclick: () => act(() => onyx.connectGoogle(), 'Google signed in again') }, 'Sign in with Google again'),
@@ -15194,14 +15231,14 @@
    * sync code typed in. The link carries the Drive account's sign-in locked with that code, after the "#",
    * so it never reaches the website itself; only the code opens it.
    */
-  function showWebSetup(problem) {
+  function showWebSetup(problem, renew = false) {
     pageUp();
     const fromLink = new URLSearchParams(location.hash.slice(1)).get('setup') || '';
     const said = h('p', { class: 'problem', hidden: !problem }, problem || '');
     const say = (err) => { said.textContent = err?.message || String(err); said.hidden = false; };
     const link = h('input', { type: 'text', placeholder: 'Paste the setup link from your PC', spellcheck: false, autocomplete: 'off', hidden: !!fromLink });
     const code = h('input', { type: 'text', class: 'code-input', placeholder: 'Sync code: ABCD-EFGH-JKLM-NPQR', spellcheck: false, autocomplete: 'off', maxlength: 19 });
-    const go = h('button', { class: 'btn primary wide', type: 'submit' }, 'Open my calendar');
+    const go = h('button', { class: 'btn primary wide', type: 'submit' }, renew ? 'Renew and open my calendar' : 'Open my calendar');
     const blobOf = () => fromLink || new URLSearchParams(String(link.value).replace(/^[^#]*#/, '')).get('setup') || String(link.value).trim();
     const form = h('form', { class: 'connect-form', onsubmit: async (e) => {
       e.preventDefault();
@@ -15226,7 +15263,8 @@
       form);
     $('#connect').replaceChildren(h('div', { class: 'connect-card' },
       h('div', { class: 'brand big' }, h('span', { class: 'mark' }), 'Onyx'),
-      h('h2', null, 'Onyx on the web'),
+      h('h2', null, renew ? 'Renew this browser\'s sign-in' : 'Onyx on the web'),
+      renew && h('p', null, 'This browser is set up already. Type the sync code your PC shows to renew its Google sign-in: everything kept here stays.'),
       said,
       fromLink ? fromPc : [
         noPcSetup(say),
@@ -15428,6 +15466,8 @@
     stage('engine');
     await Promise.race([onyx.whenReady?.(), pause(6000), startSkipped]);
     if (onyx.isPhone && !onyx.paired()) return onyx.isWeb ? showWebSetup() : showConnect();
+    // Set up already, and opened from a new setup link (1.152.0): it renews this browser's sign-in, keeping everything.
+    if (onyx.isWeb && new URLSearchParams(location.hash.slice(1)).get('setup')) return showWebSetup('', true);
     stage('pc');
     try {
       S = await firstState();

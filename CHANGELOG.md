@@ -2,9 +2,17 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.152.0 · Onyx on the web shows your calendar even when its Google sign-in has run out
+
+_2026-12-03_
+
+- Fixed: Onyx on the web showed an empty calendar once its Google sign-in ran out. It couldn't read your calendar, and it couldn't fetch the PC's renewed sign-in from Google Drive either, because that needs a sign-in too. It also had no saved copy to show.
+- The saved copy of your calendars and task lists now syncs through Google Drive between your PCs, phones and browsers. Any of them can show what the last device read, marked as a saved copy, while its own sign-in is out of date.
+- Renewing keeps everything. When the sign-in runs out, the bar at the top says so, and Settings shows how to renew it. On your PC, open Settings → Desktops and copy the setup link under Onyx on the web. Open it in the browser, or paste it there, and type the sync code. Nothing kept in the browser is lost. A browser set up with its own Google sign-in can also just sign in with Google again.
+
 ## 1.151.0 · Tasks added on the phone are never lost on the way to the PC
 
-_2026-12-02_
+_2026-12-01_
 
 - Fixed: tasks added on the phone while the PC was out of reach could vanish once the phone reached it. If the PC said the task's list didn't exist, the phone took that as "already deleted" and quietly dropped the task. Now the task goes to your default task list instead. Blocks work the same way, going to your default calendar.
 - Anything you add on the phone that the PC turns down now stays on the phone, marked "Not saved" in red. A Try again button sends it again, and Onyx reminds you when you open it. Before, it was dropped after a short message.

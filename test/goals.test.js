@@ -79,7 +79,8 @@ test('steps follow their tasks: done in Onyx, done or moved in Google', async ()
 
 test('editing a goal adds, changes and removes the steps\' tasks', async () => {
   reset();
-  const g = await goals.create({ title: 'Ship the app', end: '2026-12-01', steps: [{ title: 'Design' }, { title: 'Build' }] });
+  const g = await goals.create({ title: 'Ship the app', end: '2099-12-01', // far ahead: a goal can't end before it starts (today)
+    steps: [{ title: 'Design' }, { title: 'Build' }] });
   const [design, build] = g.steps;
   const edited = await goals.update(g.id, {
     title: 'Ship Onyx 2', steps: [{ id: design.id, title: 'Design it', due: '2026-10-30', done: false }, { title: 'Test' }],

@@ -25,6 +25,9 @@ const SECTIONS = {
   google: VALUE, microsoft: VALUE, notion: VALUE, news: VALUE,
   'secrets.googleClientSecret': VALUE, 'secrets.notionToken': VALUE, 'secrets.anthropicKey': VALUE, 'secrets.twilioToken': VALUE, 'secrets.mcpToken': VALUE, 'secrets.tokens': MAP, 'secrets.cloudCode': VALUE,
   desktops: MAP, // device id -> { name, addresses, version }: each PC keeps its own entry
+  // The saved copy of each calendar and task list, as last read (hub.js, 1.141.0), shared since 1.152.0:
+  // a browser or phone whose own Google sign-in runs out still shows what any device last read.
+  keptEvents: MAP, keptTasks: MAP,
 };
 // Files and folders pinned from one PC's disk mean nothing on another.
 const shared = (section, item) => section !== 'pins' || item.source !== 'local';

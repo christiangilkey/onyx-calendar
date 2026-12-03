@@ -19,7 +19,7 @@ import java.util.List;
 final class LockLayout {
     static final String LOCK = "lock", HOME = "home";
     /** The lock screen's parts. */
-    static final List<String> PARTS = Arrays.asList("clock", "now", "plan", "goals", "quick", "day", "unstick", "craving", "shortcuts", "music", "notifications", "noise");
+    static final List<String> PARTS = Arrays.asList("clock", "now", "warrior", "plan", "goals", "quick", "day", "unstick", "craving", "shortcuts", "music", "notifications", "noise");
     /** The lock screen's calendar parts, one part ("onyx") until 1.133.0: a layout saved then is split where it was. */
     static final List<String> ONYX = Arrays.asList("now", "goals", "quick", "day");
     /** The home screen's: the apps are the ones kept on it, the widgets the ones added to it. */

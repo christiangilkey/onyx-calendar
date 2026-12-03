@@ -61,6 +61,7 @@ public class LockPanelActivity extends Activity implements OnyxPanel.Host {
     private LockAudio.Card audio; // an audio file from a shortcut, playing on the panel
     private ReviewParts review; // today's plan (the after-action review) and Unstick (1.145.0)
     private NoisePart noise; // the noise machine, when it is on the lock screen
+    private WarriorPart warrior; // warrior of the day (1.154.0)
     private org.json.JSONObject layout = new org.json.JSONObject(); // the lock screen editor's settings (LockLayout)
     private boolean clockOff, showDate = true;
     private final Runnable notifsChanged = () -> ui.post(this::renderNotifs);
@@ -311,6 +312,10 @@ public class LockPanelActivity extends Activity implements OnyxPanel.Host {
         planPart.addView(review.plan);
         LinearLayout unstickPart = section();
         unstickPart.addView(review.unstick);
+        // Warrior of the day (1.154.0): a picture and a quote, new each day, from the app itself (WarriorPart).
+        warrior = new WarriorPart(this);
+        LinearLayout warriorPart = section();
+        warriorPart.addView(warrior.root);
         LinearLayout cravingPart = section();
         cravingPart.addView(review.craving);
 
@@ -319,6 +324,7 @@ public class LockPanelActivity extends Activity implements OnyxPanel.Host {
         parts.put("plan", planPart);
         parts.put("unstick", unstickPart);
         parts.put("craving", cravingPart);
+        parts.put("warrior", warriorPart);
         for (String p : OnyxPanel.PARTS) {
             LinearLayout s = section();
             s.addView(panel.part(p));
@@ -343,6 +349,7 @@ public class LockPanelActivity extends Activity implements OnyxPanel.Host {
         if (!LockLayout.shows(layout, "plan")) planPart.setVisibility(View.GONE);
         if (!LockLayout.shows(layout, "unstick")) unstickPart.setVisibility(View.GONE);
         if (!LockLayout.shows(layout, "craving")) cravingPart.setVisibility(View.GONE);
+        if (!LockLayout.shows(layout, "warrior")) { warriorPart.setVisibility(View.GONE); warrior = null; }
 
         TextView unlock = new TextView(this);
         unlock.setText("︿  Unlock");
@@ -406,6 +413,7 @@ public class LockPanelActivity extends Activity implements OnyxPanel.Host {
         if (panel == null) return;
         panel.render();
         if (review != null) review.render();
+        if (warrior != null) warrior.render();
         LauncherData.Focus f = LauncherData.focus(this);
         scene.show(f);
         boolean on = f != null;

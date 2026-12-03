@@ -10324,7 +10324,7 @@
     const PARTS = home
       ? { clock: 'Clock and date', onyx: 'Now and next', shortcuts: 'Shortcuts', widgets: 'Widgets', apps: 'Your apps', noise: 'Noise machine' }
       // The lock screen's calendar cards, each a part of its own (OnyxPanel.PARTS); onyx is all four as one, from a phone app before 1.133.0.
-      : { clock: 'Clock and date', now: 'Now and next', plan: "Today's plan (review)", goals: 'Goals', quick: 'Add a task', day: 'Today', unstick: 'Unstick', craving: 'Craving breaker', onyx: 'Calendar', shortcuts: 'Shortcuts', music: 'Now playing', notifications: 'Notifications', noise: 'Noise machine' };
+      : { clock: 'Clock and date', now: 'Now and next', warrior: 'Warrior of the day', plan: "Today's plan (review)", goals: 'Goals', quick: 'Add a task', day: 'Today', unstick: 'Unstick', craving: 'Craving breaker', onyx: 'Calendar', shortcuts: 'Shortcuts', music: 'Now playing', notifications: 'Notifications', noise: 'Noise machine' };
     const KINDS = { link: 'Link', app: 'App', file: 'File' };
     let setup = null, apps = null;
     // D.editing: the shortcut in the form (a copy), its place (-1: new) and its screen. It is kept outside this
@@ -10451,6 +10451,9 @@
         plan: h('div', { class: 'lx-panel' }, card(label("Today's plan", C.green),
           txt(firstLine(aarRun.yesterday?.plan) || 'Your plan from last night\'s review shows here', 15, aarRun.yesterday?.plan ? C.text : C.muted, 'lx-b'))),
         unstick: h('div', { class: 'lx-unstick' }, h('span', { class: 'lx-us' }, '⚡ Unstick'), h('span', { class: 'lx-us soft' }, "Don't make me choose")),
+        // 1.154.0: warrior of the day (WarriorPart): a picture, a quote, the picture's name.
+        warrior: h('div', { class: 'lx-warrior' }, h('div', { class: 'lx-warrior-pic' }), h('div', { class: 'lx-warrior-words' },
+          txt('“Today is victory over yourself of yesterday.”', 14, C.text, 'lx-warrior-q'), txt('Miyamoto Musashi', 11, C.amber || '#f5b83d', 'lx-b'))),
         // 1.153.0: the craving breaker's button (ReviewParts.craving).
         craving: h('div', { class: 'lx-unstick' }, h('span', { class: 'lx-us lx-crave' }, '〰 Craving? Ride it out')),
         widgets: h('div', { class: 'lx-ghost lx-widget' }, txt('WIDGETS', 11, C.muted, 'lx-caps'), txt('The ones you add', 15, C.text, 'lx-b')),

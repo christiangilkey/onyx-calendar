@@ -2,6 +2,17 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
+  "version": "1.154.0",
+  "date": "2026-12-03",
+  "title": "Warrior of the day on your lock screen",
+  "items": [
+   "New on the phone's lock screen: Warrior of the day. A card with a picture of a warrior and a quote, both new each day. It sits under Now and next. Move it or switch it off in Settings → Home & lock screen.",
+   "93 pictures, so three months go by before one comes back: 1860s samurai photographs and Japanese warrior prints, Spartans and Greek hoplites, Romans, knights, Vikings, Joan of Arc, Mongols, Māori, Zulu, Highlanders, winged hussars and more. Each is public domain or CC0, from Wikimedia Commons, and is named under the quote with its painter or photographer.",
+   "The quote matches the picture where it can: Musashi with a samurai, the Hávamál with a Viking, a Spartan saying with a hoplite. Other days bring Marcus Aurelius, Seneca, Epictetus, Sun Tzu and more, each with where it comes from.",
+   "Everything ships inside the app, so it shows with no internet and your PC off."
+  ]
+ },
+ {
   "version": "1.153.0",
   "date": "2026-12-03",
   "title": "The craving breaker, one tap from the lock screen",

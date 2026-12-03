@@ -1,0 +1,1167 @@
+{
+ "note": "Warrior of the day (1.154.0): public-domain and CC0 pictures from Wikimedia Commons (page: each file's source and licence), and quotes with known sources. WarriorPart.java picks one of each per day.",
+ "images": [
+  {
+   "file": "001.jpg",
+   "title": "Leonidas at Thermopylae",
+   "artist": "Jacques-Louis David",
+   "date": "1814",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:Jacques-Louis_David_004.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "002.jpg",
+   "title": "Samurai in Armour",
+   "artist": "Kusakabe Kimbei",
+   "date": "c. 1880s",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Kusakabe_Kimbei_-_109._Samurais_In_Armour.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "003.jpg",
+   "title": "Leif Erikson Sights America",
+   "artist": "Hans Dahl",
+   "date": "",
+   "tradition": "viking",
+   "page": "https://commons.wikimedia.org/wiki/File:Leif_Erikson_Discovers_America_Hans_Dahl.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "004.jpg",
+   "title": "Te Hira Te Kawau",
+   "artist": "Gottfried Lindauer",
+   "date": "1874",
+   "tradition": "maori",
+   "page": "https://commons.wikimedia.org/wiki/File:Te_Hira_Te_Kawau,_by_Gottfried_Lindauer.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "005.jpg",
+   "title": "Satsuma Samurai, Boshin War Era",
+   "artist": "Felice Beato",
+   "date": "1860s",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Satsuma-samurai-during-boshin-war-period.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "006.jpg",
+   "title": "Warriors on an Attic Cup",
+   "artist": "Unknown Attic painter",
+   "date": "late 6th century BC",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:C%C3%ADlix_de_cer%C3%A0mica_%C3%A0tica_de_figures_negres.JPG",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "007.jpg",
+   "title": "Samurai in Chain Armour",
+   "artist": "Felice Beato",
+   "date": "1870",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Samurai_wearing_kusari_katabira_(chain_armor).jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "008.jpg",
+   "title": "The Heroes of Marathon",
+   "artist": "Georges Rochegrosse",
+   "date": "",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:Les_H%C3%A9ros_de_Marathon_Georges_Rochegrosse_1859.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "009.jpg",
+   "title": "The Battle of Ashdown",
+   "artist": "Richard Doyle",
+   "date": "c. 1859",
+   "tradition": "viking",
+   "page": "https://commons.wikimedia.org/wiki/File:Battle_of_Ashdown_2.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "010.jpg",
+   "title": "Japanese Warriors, after Beato",
+   "artist": "Charles Wirgman, after Felice Beato",
+   "date": "1864",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Felice_Beato_(British,_born_Italy_-_(Photographic_Copy_of_a_Drawing_of_Japanese_Warriors_by_Charles_Wirgman)_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "011.jpg",
+   "title": "Grenadiers of the Imperial Guard",
+   "artist": "Unknown",
+   "date": "early 19th century",
+   "tradition": "other",
+   "page": "https://commons.wikimedia.org/wiki/File:T%C3%AAte_de_colonne_Grenadiers_%C3%A0_pied_de_la_Garde_C.Baour_BNF.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "012.jpg",
+   "title": "Young Warrior's Farewell",
+   "artist": "Kleophrades Painter",
+   "date": "500–490 BC",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:Departure_warrior_Staatliche_Antikensammlungen_2305.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "013.jpg",
+   "title": "Sigurd and Gunnar",
+   "artist": "John Charles Dollman",
+   "date": "1909",
+   "tradition": "viking",
+   "page": "https://commons.wikimedia.org/wiki/File:Sigurd_and_Gunnar_at_the_Fire_by_J._C._Dollman.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "014.jpg",
+   "title": "A Mirror of Famous Generals of Japan",
+   "artist": "Tsukioka Yoshitoshi",
+   "date": "1876–1882",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Compiled_Album_from_Four_Series-_A_Mirror_of_Famous_Generals_of_Japan;_Comic_Pictures_of_Famous_Places_in_Civilizing_Tokyo;_Twenty-four_Accomplishments_in_Imperial_Japan;_Twenty-four_Hours_LACMA_M.84.31.30_(15_of_35).jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "015.jpg",
+   "title": "Thanksgiving on the Field of Agincourt",
+   "artist": "Edmund Blair Leighton",
+   "date": "before 1909",
+   "tradition": "knight",
+   "page": "https://commons.wikimedia.org/wiki/File:The_Thanksgiving_Service_on_the_Field_of_Agincourt.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "016.jpg",
+   "title": "Seated Samurai in Armour",
+   "artist": "Tsukioka Yoshitoshi",
+   "date": "1874",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Amakusa_Shiro_(cropped).jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "017.jpg",
+   "title": "Wahanui Huatare",
+   "artist": "Gottfried Lindauer",
+   "date": "",
+   "tradition": "maori",
+   "page": "https://commons.wikimedia.org/wiki/File:Wahanui_Reihana_Te_Huatare,_by_Gottfried_Lindauer.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "018.jpg",
+   "title": "Polish Armoured Cavalry Banner",
+   "artist": "Wojciech Kossak",
+   "date": "1903",
+   "tradition": "other",
+   "page": "https://commons.wikimedia.org/wiki/File:Choragiew_pancerna_rotmistrza_Jozefa_Hulewicza.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "019.jpg",
+   "title": "Akechi Samanosuke Crossing Lake Biwa",
+   "artist": "Utagawa Toyonobu",
+   "date": "1883",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Utagawa-Toyonobu-swimming-horse.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "020.jpg",
+   "title": "Mongol Horse Archers at the Battle of Homs",
+   "artist": "Unknown",
+   "date": "14th century",
+   "tradition": "mongol",
+   "page": "https://commons.wikimedia.org/wiki/File:1281BattleOfHoms.JPG",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "021.jpg",
+   "title": "Leonidas, King of Sparta",
+   "artist": "Unknown",
+   "date": "c. 1855",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:Portret_schilderij_van_Leonidas,_koning_van_Sparta,_RP-F-AB12278-S.jpg",
+   "license": "CC0",
+   "focus": "top"
+  },
+  {
+   "file": "022.jpg",
+   "title": "Joan of Arc Sets Out",
+   "artist": "Jules-Eugène Lenepveu",
+   "date": "1886–1890",
+   "tradition": "joan",
+   "page": "https://commons.wikimedia.org/wiki/File:Panth%C3%A9on_-_La_vie_de_Jeanne_d%27Arc_(hlw16_0314)_(cropped).jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "023.jpg",
+   "title": "Rajput Noble on Horseback",
+   "artist": "Bagta (attributed)",
+   "date": "1775",
+   "tradition": "other",
+   "page": "https://commons.wikimedia.org/wiki/File:Equestrian_Portrait_of_a_Noble.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "024.jpg",
+   "title": "Tāmati Wāka Nene",
+   "artist": "Gottfried Lindauer",
+   "date": "1890",
+   "tradition": "maori",
+   "page": "https://commons.wikimedia.org/wiki/File:Tamati_Waka_Nene,_by_Gottfried_Lindauer.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "025.jpg",
+   "title": "Joan of Arc Hears the Voices",
+   "artist": "Jules Bastien-Lepage",
+   "date": "1879",
+   "tradition": "joan",
+   "page": "https://commons.wikimedia.org/wiki/File:Joan_of_Arc_MET_DP-14201-049.jpg",
+   "license": "CC0",
+   "focus": "center"
+  },
+  {
+   "file": "026.jpg",
+   "title": "The Joust",
+   "artist": "N. C. Wyeth",
+   "date": "1922",
+   "tradition": "knight",
+   "page": "https://commons.wikimedia.org/wiki/File:Boys_King_Arthur_-_N._C._Wyeth_-_p246.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "027.jpg",
+   "title": "Tukukino",
+   "artist": "Gottfried Lindauer",
+   "date": "1878",
+   "tradition": "maori",
+   "page": "https://commons.wikimedia.org/wiki/File:TukukinoLindauer.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "028.jpg",
+   "title": "The Battle of Shizugatake",
+   "artist": "Toyohara Chikanobu",
+   "date": "c. 1897",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Shizugatake,_the_battle_of_Kat%C5%8D_Toran%C5%8Dsuke_and_Yam_Wellcome_V0047333.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "029.jpg",
+   "title": "Alphart's Battle",
+   "artist": "Max Koch",
+   "date": "1904",
+   "tradition": "knight",
+   "page": "https://commons.wikimedia.org/wiki/File:ALPHART.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "030.jpg",
+   "title": "Viking Armada",
+   "artist": "Edward Moran",
+   "date": "",
+   "tradition": "viking",
+   "page": "https://commons.wikimedia.org/wiki/File:Viking_Armada_by_Edward_Moran.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "031.jpg",
+   "title": "A Roman Army Besieging a City",
+   "artist": "Juan de la Corte",
+   "date": "17th century",
+   "tradition": "roman",
+   "page": "https://commons.wikimedia.org/wiki/File:Juan_de_la_Corte_-_Battle_Scene_with_a_Roman_Army_Besieging_a_Large_City_-_WGA05366.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "032.jpg",
+   "title": "Hoplites with Shields",
+   "artist": "Leagros Group",
+   "date": "c. 520 BC",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:Departure_warrior_Staatliche_Antikensammlungen_1484_side_A.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "033.jpg",
+   "title": "Leiv Eirikson Discovering America",
+   "artist": "Christian Krohg",
+   "date": "1893",
+   "tradition": "viking",
+   "page": "https://commons.wikimedia.org/wiki/File:Christian_Krohg_-_Leiv_Eirikson_discovering_America_-_NG.M.00558_-_National_Museum_of_Art,_Architecture_and_Design.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "034.jpg",
+   "title": "Cossack with His Horse",
+   "artist": "Unknown (Rijksmuseum print)",
+   "date": "1816",
+   "tradition": "other",
+   "page": "https://commons.wikimedia.org/wiki/File:Kozak_naast_zijn_paard,_RP-P-1904-1196.jpg",
+   "license": "CC0",
+   "focus": "center"
+  },
+  {
+   "file": "035.jpg",
+   "title": "The Highlander",
+   "artist": "Edwin Landseer",
+   "date": "1850",
+   "tradition": "highlander",
+   "page": "https://commons.wikimedia.org/wiki/File:Sir_Edwin_Landseer_(1803-73)_-_The_Highlander_-_RCIN_401515_-_Royal_Collection.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "036.jpg",
+   "title": "Samurai, 1860s",
+   "artist": "Felice Beato",
+   "date": "1860s",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:A_photography_of_Samurai_in_End_of_Edo_Era.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "037.jpg",
+   "title": "Roman General and Officers",
+   "artist": "Albert Kretschmer",
+   "date": "1882",
+   "tradition": "roman",
+   "page": "https://commons.wikimedia.org/wiki/File:Ancient_Rome_(cropped).JPG",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "038.jpg",
+   "title": "Joan of Arc in Armour",
+   "artist": "John Everett Millais",
+   "date": "1865",
+   "tradition": "joan",
+   "page": "https://commons.wikimedia.org/wiki/File:John_Everett_Millais_-_Joan_of_Arc.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "039.jpg",
+   "title": "Samurai, Yokohama",
+   "artist": "Felice Beato",
+   "date": "1864–1865",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Samurai,_Yokohama_MET_DP139569.jpg",
+   "license": "CC0",
+   "focus": "top"
+  },
+  {
+   "file": "040.jpg",
+   "title": "Genghis Khan",
+   "artist": "Unknown (Yuan court)",
+   "date": "14th century",
+   "tradition": "mongol",
+   "page": "https://commons.wikimedia.org/wiki/File:YuanEmperorAlbumGenghisPortrait_(crop).jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "041.jpg",
+   "title": "The Sword Dance",
+   "artist": "David Cunliffe",
+   "date": "1853",
+   "tradition": "highlander",
+   "page": "https://commons.wikimedia.org/wiki/File:The_Sword_Dance_by_David_Cunliffe,_1853.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "042.jpg",
+   "title": "Hoplites on a Black-Figure Amphora",
+   "artist": "Painter of Vatican G 31",
+   "date": "6th century BC",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:Akhilleus_Aias_Staatliche_Antikensammlungen_1482_n2.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "043.jpg",
+   "title": "Return of the Viking Raiding Party",
+   "artist": "Edmund Blair Leighton",
+   "date": "",
+   "tradition": "viking",
+   "page": "https://commons.wikimedia.org/wiki/File:Edmund_Blair_Leighton_-_Return_of_the_Viking_raiding_party_(study).jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "044.jpg",
+   "title": "Knights Dueling",
+   "artist": "Unknown",
+   "date": "16th century",
+   "tradition": "knight",
+   "page": "https://commons.wikimedia.org/wiki/File:Charger_with_Battling_Knights_LACMA_50.9.20.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "045.jpg",
+   "title": "Mongol Mounted Archers",
+   "artist": "Unknown (Diez Albums)",
+   "date": "14th century",
+   "tradition": "mongol",
+   "page": "https://commons.wikimedia.org/wiki/File:DiezAlbumsMountedArchers.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "046.jpg",
+   "title": "Eruera Maihi Patuone",
+   "artist": "Gottfried Lindauer",
+   "date": "1874",
+   "tradition": "maori",
+   "page": "https://commons.wikimedia.org/wiki/File:Eruera_Maihi_Patuone,_by_Gottfried_Lindauer.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "047.jpg",
+   "title": "Winged Hussars, 1605",
+   "artist": "Baltazar Gebhard",
+   "date": "c. 1605",
+   "tradition": "other",
+   "page": "https://commons.wikimedia.org/wiki/File:Hussars_1604.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "048.jpg",
+   "title": "King Sverre's Flight",
+   "artist": "Peter Nicolai Arbo",
+   "date": "1862",
+   "tradition": "viking",
+   "page": "https://commons.wikimedia.org/wiki/File:Sverrir_by_Arbo.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "049.jpg",
+   "title": "Miyamoto Musashi",
+   "artist": "Miyamoto Musashi (self-portrait)",
+   "date": "early 17th century",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:%E5%AE%AE%E6%9C%AC%E6%AD%A6%E8%94%B5%E8%87%AA%E7%94%BB%E5%83%8F_(cropped).jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "050.jpg",
+   "title": "Mamluk in Full Armour",
+   "artist": "Unknown engraver",
+   "date": "1878",
+   "tradition": "other",
+   "page": "https://commons.wikimedia.org/wiki/File:Mameluke-in-Full-Armour.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "051.jpg",
+   "title": "The MacNab Chiefs",
+   "artist": "Henry Raeburn & Martin Archer Shee",
+   "date": "c. 1802",
+   "tradition": "highlander",
+   "page": "https://commons.wikimedia.org/wiki/File:Francis_Mor_MacNab_and_James_Munro_MacNabb.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "052.jpg",
+   "title": "Joan of Arc on Horseback",
+   "artist": "William Blake Richmond",
+   "date": "c. 1900",
+   "tradition": "joan",
+   "page": "https://commons.wikimedia.org/wiki/File:William_Blake_Richmond_-_Joan_of_Arc.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "053.jpg",
+   "title": "Zulu Warriors with Shields",
+   "artist": "Unknown (postcard)",
+   "date": "c. 1900",
+   "tradition": "zulu",
+   "page": "https://commons.wikimedia.org/wiki/File:Zulu_warriors_postcard.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "054.jpg",
+   "title": "Hoplite Phalanx on the Chigi Vase",
+   "artist": "Chigi Painter",
+   "date": "c. 650 BC",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:Detail_from_the_Chigi-vase.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "055.jpg",
+   "title": "Murakami Yoshiteru Recovers the Banner",
+   "artist": "Mizuno Toshikata",
+   "date": "",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Murakami_Yoshiteru,_Imose_ni_Kinki_dakkan_su_zu_by_Mizuno_Toshikata.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "056.jpg",
+   "title": "Paora Tūhaere",
+   "artist": "Gottfried Lindauer",
+   "date": "1895",
+   "tradition": "maori",
+   "page": "https://commons.wikimedia.org/wiki/File:Paora_Tuhaere,_by_Gottfried_Lindauer.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "057.jpg",
+   "title": "Mongol Warriors Before Battle",
+   "artist": "Sayf al-Vahidi",
+   "date": "c. 1430",
+   "tradition": "mongol",
+   "page": "https://commons.wikimedia.org/wiki/File:Bataille_de_v%C3%A2liy%C3%A2n_(1221).jpeg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "058.jpg",
+   "title": "Joan of Arc in Battle",
+   "artist": "Hermann Stilke",
+   "date": "1843",
+   "tradition": "joan",
+   "page": "https://commons.wikimedia.org/wiki/File:Joan-of-Arc-in-Battle.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "059.jpg",
+   "title": "In Time of Peril",
+   "artist": "Edmund Blair Leighton",
+   "date": "1897",
+   "tradition": "knight",
+   "page": "https://commons.wikimedia.org/wiki/File:Edmund_Blair_Leighton_-_In_Time_of_Peril_-_Google_Art_Project.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "060.jpg",
+   "title": "Roman Soldiers in the Circus",
+   "artist": "Aniello Falcone",
+   "date": "c. 1640",
+   "tradition": "roman",
+   "page": "https://commons.wikimedia.org/wiki/File:Aniello_Falcone_-_Roman_soldiers_in_the_circus.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "061.jpg",
+   "title": "Mongol Horsemen in Hungary, 1241",
+   "artist": "Unknown (Chronicon Pictum)",
+   "date": "1358",
+   "tradition": "mongol",
+   "page": "https://commons.wikimedia.org/wiki/File:MongolsInHungary1241.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "062.jpg",
+   "title": "A Zulu Regiment Advancing",
+   "artist": "Charles Edwin Fripp",
+   "date": "c. 1879",
+   "tradition": "zulu",
+   "page": "https://commons.wikimedia.org/wiki/File:A-Zulu-regiment-attacking-at-iSandlwana.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "063.jpg",
+   "title": "The Capture of Joan of Arc",
+   "artist": "Adolf Alexander Dillens",
+   "date": "1847–1852",
+   "tradition": "joan",
+   "page": "https://commons.wikimedia.org/wiki/File:Adolphe_Alexandre_Dillens_-_Capture_of_Joan_of_Arc_-_WGA06347.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "064.jpg",
+   "title": "Cuirassiers Charging",
+   "artist": "Théodore Géricault",
+   "date": "1823",
+   "tradition": "other",
+   "page": "https://commons.wikimedia.org/wiki/File:Th%C3%A9odore_Gericault,_Cuirassiers_Charging,_1823,_NGA_111238.jpg",
+   "license": "CC0",
+   "focus": "center"
+  },
+  {
+   "file": "065.jpg",
+   "title": "A Viking Foray",
+   "artist": "John Charles Dollman",
+   "date": "1909",
+   "tradition": "viking",
+   "page": "https://commons.wikimedia.org/wiki/File:A_Viking_Foray.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "066.jpg",
+   "title": "Hangaku Gozen",
+   "artist": "Tsukioka Yoshitoshi",
+   "date": "c. 1885",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Hangaku_Gozen_by_Yoshitoshi.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "067.jpg",
+   "title": "Te Hāpuku",
+   "artist": "Gottfried Lindauer",
+   "date": "1877",
+   "tradition": "maori",
+   "page": "https://commons.wikimedia.org/wiki/File:Te_Hapuku,_by_Gottfried_Lindauer.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "068.jpg",
+   "title": "A Roman Legion",
+   "artist": "Marco Dente",
+   "date": "1515–1527",
+   "tradition": "roman",
+   "page": "https://commons.wikimedia.org/wiki/File:A_Roman_Legion_LACMA_M.88.91.222.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "069.jpg",
+   "title": "The Accolade",
+   "artist": "Edmund Blair Leighton",
+   "date": "1901",
+   "tradition": "knight",
+   "page": "https://commons.wikimedia.org/wiki/File:Edmund_blair_leighton_accolade.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "070.jpg",
+   "title": "Robert the Bruce Addresses His Troops",
+   "artist": "Edmund Blair Leighton",
+   "date": "before 1907",
+   "tradition": "highlander",
+   "page": "https://commons.wikimedia.org/wiki/File:Battle_of_Bannockburn_-_Bruce_addresses_troops.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "071.jpg",
+   "title": "Hoplite Pinax from the Acropolis",
+   "artist": "Émile Gilliéron (copy of Greek pinax)",
+   "date": "c. 500 BC",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinax_of_a_hoplite_(Athens_Acr_67)_painted_by_%C3%89_Gilli%C3%A9ron_(ArchEph_1887,_pl_6).jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "072.jpg",
+   "title": "Buchanan Clansman",
+   "artist": "Robert Ronald McIan",
+   "date": "1845",
+   "tradition": "highlander",
+   "page": "https://commons.wikimedia.org/wiki/File:Buchanan_(R._R._McIan).jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "073.jpg",
+   "title": "Hoplites in Combat",
+   "artist": "Tydeus Painter",
+   "date": "6th century BC",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:Hoplites_fight_Tydeus_Painter_Nationalmuseet.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "074.jpg",
+   "title": "Cetshwayo, King of the Zulus",
+   "artist": "Carl Rudolph Sohn",
+   "date": "1882",
+   "tradition": "zulu",
+   "page": "https://commons.wikimedia.org/wiki/File:Cetshwayo,_King_of_the_Zulus_(d._1884),_Carl_Rudolph_Sohn,_1882.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "075.jpg",
+   "title": "Scotland Forever!",
+   "artist": "Elizabeth Thompson (Lady Butler)",
+   "date": "1881",
+   "tradition": "other",
+   "page": "https://commons.wikimedia.org/wiki/File:Scotland_Forever!.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "076.jpg",
+   "title": "Mounted Warrior by the Sea",
+   "artist": "Utagawa Hiroshige",
+   "date": "c. 1835",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:MET_DP121467.jpg",
+   "license": "CC0",
+   "focus": "center"
+  },
+  {
+   "file": "077.jpg",
+   "title": "Vercingetorix Surrenders to Caesar",
+   "artist": "Lionel Royer",
+   "date": "1899",
+   "tradition": "roman",
+   "page": "https://commons.wikimedia.org/wiki/File:Lionel_Royer_-_Vercingetorix_Throwing_down_His_Weapons_at_the_feet_of_Julius_Caesar.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "078.jpg",
+   "title": "Norsemen Landing in Iceland",
+   "artist": "Oscar Wergeland",
+   "date": "1877",
+   "tradition": "viking",
+   "page": "https://commons.wikimedia.org/wiki/File:Norsemen_Landing_in_Iceland.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "079.jpg",
+   "title": "The Maid of Orléans Asleep",
+   "artist": "George William Joy",
+   "date": "1895",
+   "tradition": "joan",
+   "page": "https://commons.wikimedia.org/wiki/File:George_William_Joy_Joan_of_Arc.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "080.jpg",
+   "title": "Rewi Manga Maniapoto",
+   "artist": "Gottfried Lindauer",
+   "date": "1882",
+   "tradition": "maori",
+   "page": "https://commons.wikimedia.org/wiki/File:Rewi_Manga_Maniapoto,_by_Gottfried_Lindauer.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "081.jpg",
+   "title": "A Warrior's Departure",
+   "artist": "Lydos",
+   "date": "6th century BC",
+   "tradition": "greek",
+   "page": "https://commons.wikimedia.org/wiki/File:Hydria_warrior_departure_Louvre_E804.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "082.jpg",
+   "title": "Mongols at the Walls of Vladimir",
+   "artist": "Vasily Maximov",
+   "date": "19th century",
+   "tradition": "mongol",
+   "page": "https://commons.wikimedia.org/wiki/File:Mongols_at_the_walls_of_Vladimir_1238_Vassily_Maximov.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "083.jpg",
+   "title": "Joan of Arc Kissing the Sword of Deliverance",
+   "artist": "Dante Gabriel Rossetti",
+   "date": "1864",
+   "tradition": "joan",
+   "page": "https://commons.wikimedia.org/wiki/File:Dante_Gabriel_Rossetti_-_Joan_of_Arc_(1864).jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "084.jpg",
+   "title": "Richard III at Bosworth",
+   "artist": "Edmund Blair Leighton",
+   "date": "before 1907",
+   "tradition": "knight",
+   "page": "https://commons.wikimedia.org/wiki/File:Richard_III_at_the_Battle_of_Bosworth.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "085.jpg",
+   "title": "Polish Winged Hussars",
+   "artist": "Wojciech Kossak",
+   "date": "1924",
+   "tradition": "other",
+   "page": "https://commons.wikimedia.org/wiki/File:Wojciech_Kossak_-_Polish_Hussars_Parading_in_Front_of_King_John_III_Sobieski_-_MNK_II-b-268_-_National_Museum_Krak%C3%B3w.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "086.jpg",
+   "title": "God Speed!",
+   "artist": "Edmund Blair Leighton",
+   "date": "1900",
+   "tradition": "knight",
+   "page": "https://commons.wikimedia.org/wiki/File:Leighton-God_Speed!.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "087.jpg",
+   "title": "Samurai with Raised Sword",
+   "artist": "Felice Beato",
+   "date": "c. 1860s",
+   "tradition": "samurai",
+   "page": "https://commons.wikimedia.org/wiki/File:Samurai_with_sword.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "088.jpg",
+   "title": "Zulu Chief",
+   "artist": "Unknown photographer",
+   "date": "1880–1905",
+   "tradition": "zulu",
+   "page": "https://commons.wikimedia.org/wiki/File:Zulu_chief,_South_Africa_LCCN92521091_(cropped).jpg",
+   "license": "Public domain",
+   "focus": "top"
+  },
+  {
+   "file": "089.jpg",
+   "title": "Olav Tryggvason",
+   "artist": "Peter Nicolai Arbo",
+   "date": "",
+   "tradition": "viking",
+   "page": "https://commons.wikimedia.org/wiki/File:Peter_Nicolai_Arbo-Olav_Tryggvason.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "090.jpg",
+   "title": "The Thin Red Line",
+   "artist": "Robert Gibb",
+   "date": "1881",
+   "tradition": "highlander",
+   "page": "https://commons.wikimedia.org/wiki/File:Robert_Gibb_-_The_Thin_Red_Line.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "091.jpg",
+   "title": "Five Roman Soldiers in Relief",
+   "artist": "Unknown (Northern Italian)",
+   "date": "17th century",
+   "tradition": "roman",
+   "page": "https://commons.wikimedia.org/wiki/File:Northern_Italian_School_-_A_Simulated_Relief_of_Five_Roman_Soldiers,_Three_with_Pikes,_Two_Blowing_Horns_-_1548148_-_National_Trust.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "092.jpg",
+   "title": "Mongols Besieging a City",
+   "artist": "Unknown (Jami al-Tawarikh)",
+   "date": "c. 1307",
+   "tradition": "mongol",
+   "page": "https://commons.wikimedia.org/wiki/File:MongolsBesiegingACityInTheMiddleEast13thCentury.jpg",
+   "license": "Public domain",
+   "focus": "center"
+  },
+  {
+   "file": "093.jpg",
+   "title": "Wiremu Kingi",
+   "artist": "Gottfried Lindauer",
+   "date": "19th century",
+   "tradition": "maori",
+   "page": "https://commons.wikimedia.org/wiki/File:Wiremu_Kingi,_by_Gottfried_Lindauer.jpg",
+   "license": "Public domain",
+   "focus": "top"
+  }
+ ],
+ "quotes": [
+  {
+   "text": "Today is victory over yourself of yesterday; tomorrow is your victory over lesser men.",
+   "who": "Miyamoto Musashi",
+   "from": "The Book of Five Rings",
+   "tradition": "samurai"
+  },
+  {
+   "text": "Do nothing which is of no use.",
+   "who": "Miyamoto Musashi",
+   "from": "The Book of Five Rings",
+   "tradition": "samurai"
+  },
+  {
+   "text": "Do not regret what you have done.",
+   "who": "Miyamoto Musashi",
+   "from": "Dokkōdō",
+   "tradition": "samurai"
+  },
+  {
+   "text": "Accept everything just the way it is.",
+   "who": "Miyamoto Musashi",
+   "from": "Dokkōdō",
+   "tradition": "samurai"
+  },
+  {
+   "text": "Never stray from the Way.",
+   "who": "Miyamoto Musashi",
+   "from": "Dokkōdō",
+   "tradition": "samurai"
+  },
+  {
+   "text": "There is surely nothing other than the single purpose of the present moment.",
+   "who": "Yamamoto Tsunetomo",
+   "from": "Hagakure",
+   "tradition": "samurai"
+  },
+  {
+   "text": "Victorious warriors win first and then go to war, while defeated warriors go to war first and then seek to win.",
+   "who": "Sun Tzu",
+   "from": "The Art of War",
+   "tradition": "samurai"
+  },
+  {
+   "text": "Know the enemy and know yourself; in a hundred battles you will never be in peril.",
+   "who": "Sun Tzu",
+   "from": "The Art of War",
+   "tradition": "mongol"
+  },
+  {
+   "text": "Supreme excellence consists in breaking the enemy's resistance without fighting.",
+   "who": "Sun Tzu",
+   "from": "The Art of War",
+   "tradition": "mongol"
+  },
+  {
+   "text": "With your shield, or on it.",
+   "who": "A Spartan mother",
+   "from": "Plutarch, Sayings of Spartan Women",
+   "tradition": "greek",
+   "only": true
+  },
+  {
+   "text": "Come and take them.",
+   "who": "Leonidas, at Thermopylae",
+   "from": "Plutarch, Sayings of Spartans",
+   "tradition": "greek",
+   "only": true
+  },
+  {
+   "text": "Character is destiny.",
+   "who": "Heraclitus",
+   "from": "Fragment 119",
+   "tradition": "greek"
+  },
+  {
+   "text": "The bravest are surely those who have the clearest vision of what is before them, glory and danger alike, and yet notwithstanding go out to meet it.",
+   "who": "Pericles",
+   "from": "Thucydides, History, 2.40",
+   "tradition": "greek"
+  },
+  {
+   "text": "First say to yourself what you would be; and then do what you have to do.",
+   "who": "Epictetus",
+   "from": "Discourses, 3.23",
+   "tradition": "greek"
+  },
+  {
+   "text": "No man is free who is not master of himself.",
+   "who": "Epictetus",
+   "from": "",
+   "tradition": "greek"
+  },
+  {
+   "text": "Difficulties are things that show a person what they are.",
+   "who": "Epictetus",
+   "from": "Discourses, 1.24",
+   "tradition": "greek"
+  },
+  {
+   "text": "No great thing is created suddenly.",
+   "who": "Epictetus",
+   "from": "Discourses, 1.15",
+   "tradition": ""
+  },
+  {
+   "text": "The impediment to action advances action. What stands in the way becomes the way.",
+   "who": "Marcus Aurelius",
+   "from": "Meditations, 5.20",
+   "tradition": "roman"
+  },
+  {
+   "text": "Waste no more time arguing about what a good man should be. Be one.",
+   "who": "Marcus Aurelius",
+   "from": "Meditations, 10.16",
+   "tradition": "roman"
+  },
+  {
+   "text": "Let him who desires peace prepare for war.",
+   "who": "Vegetius",
+   "from": "De Re Militari, Book 3",
+   "tradition": "roman"
+  },
+  {
+   "text": "We suffer more often in imagination than in reality.",
+   "who": "Seneca",
+   "from": "Letters to Lucilius, 13",
+   "tradition": "roman"
+  },
+  {
+   "text": "While we are postponing, life speeds by.",
+   "who": "Seneca",
+   "from": "Letters to Lucilius, 1",
+   "tradition": "roman"
+  },
+  {
+   "text": "It is not because things are difficult that we do not dare; it is because we do not dare that things are difficult.",
+   "who": "Seneca",
+   "from": "Letters to Lucilius, 104",
+   "tradition": ""
+  },
+  {
+   "text": "Fortune favours the bold.",
+   "who": "Terence",
+   "from": "Phormio",
+   "tradition": ""
+  },
+  {
+   "text": "The coward believes he will ever live, if the fight he faces not; but age shall not grant him the gift of peace, though spears may spare his life.",
+   "who": "Hávamál, 16",
+   "from": "The Poetic Edda (Bellows translation)",
+   "tradition": "viking",
+   "only": true
+  },
+  {
+   "text": "Cattle die, and kinsmen die, and so one dies one's self; but a noble name will never die, if good renown one gets.",
+   "who": "Hávamál, 76",
+   "from": "The Poetic Edda (Bellows translation)",
+   "tradition": "viking",
+   "only": true
+  },
+  {
+   "text": "Early shall rise who has few to serve him, and go to his work with will; much is lost by the man who sleeps, wealth is won by the swift.",
+   "who": "Hávamál, 59",
+   "from": "The Poetic Edda (Bellows translation)",
+   "tradition": "viking",
+   "only": true
+  },
+  {
+   "text": "My strength is not that of one alone, but that of many.",
+   "who": "Māori proverb",
+   "from": "Ehara taku toa i te toa takitahi, engari he toa takitini",
+   "tradition": "maori",
+   "only": true
+  },
+  {
+   "text": "Seek the treasure you value most; if you bow your head, let it be to a lofty mountain.",
+   "who": "Māori proverb",
+   "from": "Whāia te iti kahurangi",
+   "tradition": "maori",
+   "only": true
+  },
+  {
+   "text": "In God's name, the soldiers will fight, and God will give the victory.",
+   "who": "Joan of Arc",
+   "from": "Her trial, 1431",
+   "tradition": "joan",
+   "only": true
+  },
+  {
+   "text": "It is not the critic who counts. The credit belongs to the man who is actually in the arena.",
+   "who": "Theodore Roosevelt",
+   "from": "Citizenship in a Republic, 1910",
+   "tradition": ""
+  },
+  {
+   "text": "Discipline equals freedom.",
+   "who": "Jocko Willink",
+   "from": "Discipline Equals Freedom",
+   "tradition": ""
+  },
+  {
+   "text": "A good plan violently executed now is better than a perfect plan executed next week.",
+   "who": "George S. Patton",
+   "from": "War As I Knew It",
+   "tradition": ""
+  },
+  {
+   "text": "Accept the challenges so that you can feel the exhilaration of victory.",
+   "who": "George S. Patton",
+   "from": "",
+   "tradition": ""
+  },
+  {
+   "text": "Make the best use of what is in your power, and take the rest as it happens.",
+   "who": "Epictetus",
+   "from": "",
+   "tradition": ""
+  },
+  {
+   "text": "Begin at once to live, and count each separate day as a separate life.",
+   "who": "Seneca",
+   "from": "Letters to Lucilius, 101",
+   "tradition": ""
+  },
+  {
+   "text": "He who is brave is free.",
+   "who": "Seneca",
+   "from": "",
+   "tradition": ""
+  }
+ ]
+}

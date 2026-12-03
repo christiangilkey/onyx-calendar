@@ -9,7 +9,7 @@ const java = (f) => read(`mobile/android/app/src/main/java/com/onyxcalendar/app/
 
 test('the lock screen has the two parts, placed by the editor, and fetches the reviews from the PC', () => {
   const layout = java('LockLayout.java');
-  assert.match(layout, /PARTS = Arrays\.asList\("clock", "now", "plan", "goals", "quick", "day", "unstick", "craving", "shortcuts", "music", "notifications", "noise"\)/);
+  assert.match(layout, /PARTS = Arrays\.asList\("clock", "now", "warrior", "plan", "goals", "quick", "day", "unstick", "craving", "shortcuts", "music", "notifications", "noise"\)/);
   assert.match(layout, /order\.add\(at, p\);/, 'a new part goes in after the one it follows, not at the bottom');
   const panel = java('LockPanelActivity.java');
   assert.match(panel, /parts\.put\("plan", planPart\);\s*parts\.put\("unstick", unstickPart\);/);

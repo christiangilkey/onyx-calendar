@@ -2,6 +2,16 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
+  "version": "1.157.0",
+  "date": "2026-12-07",
+  "title": "The phone says when it still needs your PC, until it doesn't",
+  "items": [
+   "New: until your phone works without the PC, a blue bar on its calendar says so and what is left to do. Usually it's \"Open Onyx on your PC with the phone in reach, and choose Allow there once.\" After that one OK, the phone syncs through Google Drive and works with the PC off. Before, nothing said the phone still depended on the PC, so with the PC off it quietly showed only what it had saved.",
+   "The bar follows the setup: \"Almost there: choose Allow on your PC\" while the PC waits for you, \"Ask again\" if the PC said no, and the step to take if the PC doesn't sync through Google Drive yet.",
+   "Once the phone works on its own, the bar goes, and comes back only if syncing through Google Drive stops (a sign-in that ran out, say), with How to fix."
+  ]
+ },
+ {
   "version": "1.156.1",
   "date": "2026-12-07",
   "title": "The phone keeps the coming six weeks (1.156.0, built again)",

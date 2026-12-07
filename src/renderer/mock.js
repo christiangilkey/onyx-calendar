@@ -838,6 +838,11 @@
     answerPhone: async (id, yes) => { window.phoneAnswered = { id, yes }; return []; },
     onPhoneAsks: () => {},
     onCloudAuto: () => {},
+    // A paired phone that doesn't work without the PC yet (?nopc=waiting|declined|pc-off|old-pc, or empty): its bar.
+    ...(new URLSearchParams(location.search).has('nopc') ? {
+      isPhone: true, paired: () => true,
+      standalone: { info: async () => ({ on: false }), auto: () => ({ state: new URLSearchParams(location.search).get('nopc') || '' }), askAgain: () => { window.askedAgain = true; } },
+    } : {}),
     leaveDesktops: async () => { state.desktops = { linked: false, device: 'a1', name: 'DESKTOP-MAIN', invite: null, cloud: state.desktops.cloud, desktops: [] }; return structuredClone(state.desktops); },
     forgetDesktop: async (id) => { state.desktops.desktops = state.desktops.desktops.filter((x) => x.id !== id); return structuredClone(state.desktops); },
     tamkeen: { info: async () => ({ installed: true }), watch: async (id) => { window.lastTamkeen = id; return true; } },

@@ -2400,6 +2400,40 @@
   }
 
   /**
+   * The phone, until it works without the PC (1.157.0): a bar that stays on the calendar and says what is
+   * left to do. Without it, a phone that still needed the PC showed only what it had saved whenever the PC
+   * was off, and nothing said why. Once on, the bar shows only if syncing through Google Drive stops working.
+   */
+  const NOPC_TEXT = {
+    waiting: ['Almost there: choose Allow in Onyx on your PC. Then this phone works with the PC off.', null],
+    declined: ['Your PC said no to this phone working without it, so it only shows what was saved while the PC is off.', 'Ask again'],
+    'pc-off': ['This phone still needs your PC. On the PC, turn on Sync through Google Drive (Settings → Desktops), and the phone sets itself up.', 'How'],
+    'old-pc': ['This phone still needs your PC. Update Onyx on the PC, and the phone sets itself up.', 'How'],
+    '': ['This phone still needs your PC: while it is off, you only see what was saved. Open Onyx on your PC with the phone in reach, and choose Allow there once.', 'Set up'],
+  };
+  async function showNoPc() {
+    const bar = $('#nopc-bar');
+    if (!bar || !onyx.isPhone || onyx.isWeb || !onyx.standalone || !onyx.paired?.()) return;
+    let info;
+    try { info = await onyx.standalone.info(); } catch { return; }
+    let text, action;
+    if (info.on) {
+      if ((info.state === 'ok' || info.state === 'working') && !info.error && !info.expired) { bar.hidden = true; bar.replaceChildren(); return; }
+      [text, action] = [`Syncing through Google Drive has stopped${info.error ? `: ${info.error}` : ''}. With your PC off, this phone shows only what it saved.`, 'How to fix'];
+    } else {
+      const state = onyx.standalone.auto?.()?.state || '';
+      [text, action] = NOPC_TEXT[state] || NOPC_TEXT[''];
+      if (state === 'error') [text, action] = NOPC_TEXT[''];
+    }
+    const run = action === 'Ask again'
+      ? () => { onyx.standalone.askAgain(); toast('Asked again: choose Allow in Onyx on your PC.'); setTimeout(showNoPc, 500); }
+      : () => openSettings('connection');
+    bar.replaceChildren(h('span', { class: 'saved-what' }, icon('device'), h('span', null, text)),
+      action ? h('button', { class: 'btn', onclick: run }, action) : null);
+    bar.hidden = false;
+  }
+
+  /**
    * Onyx on the web whose own copy of the sign-in ran out (1.152.0). It can't fetch the PC's new one from
    * Drive (that needs a sign-in too), so it takes a new setup link from the PC, or signs in again itself
    * when it was set up with its own Google client. Nothing kept in the browser is lost either way.
@@ -15742,6 +15776,7 @@
         root.dataset.offlineLabel = label(o.pending, o.online, o.syncing, o.standalone, held) || 'Offline: showing last sync';
         root.classList.toggle('syncing', o.pending > 0 && (o.online || o.syncing));
         root.classList.toggle('sync-held', held && o.pending > 0);
+        showNoPc(); // set up to work without the PC, or how far it got
         if (o.blocked) {
           const key = o.blockedKey || o.blocked;
           if (key !== told) toast(o.blocked, o.blockedKey ? 'warn' : 'error');
@@ -15780,6 +15815,7 @@
     }
     if (!onyx.isPhone && onyx.desktops) setTimeout(() => onyx.desktops().then((d) => { if (d.cloud?.ask) showDriveAsk(d.cloud.ask); }).catch(() => {}), 4000);
     setInterval(() => { refetch(true); loadTasks(true); }, 5 * 60000);
+    if (onyx.isPhone && !onyx.isWeb) { showNoPc(); setInterval(showNoPc, 20000); } // the "needs your PC" bar follows the setup as it goes
     window.addEventListener('resize', () => { if (!MOBILE) closePopover(); });
   }
 

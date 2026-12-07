@@ -861,6 +861,522 @@
     el.classList.add('in');
   }
 
+  // ---- The warrior's quest (1.158.0, quest.js): a prize for every real win, and the world at the bottom
+  // of the screen where a warrior, made stronger by the prizes, fights down through a dungeon.
+  const Q = () => window.OnyxQuest;
+  const questRun = {
+    q: null, sprint: null, raf: 0, last: 0, scene: null, ctx: null, dpr: 1,
+    shown: Math.max(0, Number(localStorage.getItem('onyx.quest.shown')) || 0),
+    small: localStorage.getItem('onyx.quest.small') === '1',
+  };
+  const QSEEN = 'onyx.quest.seen';
+  const tierOf = (i) => Q()?.TIERS[Math.max(0, Math.min(9, i ?? 0))];
+
+  /** When each task first showed up here (and when it was last seen open): a task ticked within two minutes of showing up wins nothing. */
+  function questSeen(list) {
+    let seen;
+    try { seen = JSON.parse(localStorage.getItem(QSEEN) || 'null'); } catch { seen = null; }
+    const first = !seen || Array.isArray(seen);
+    if (first) seen = {};
+    const now = Date.now();
+    for (const t of list || []) {
+      const was = Array.isArray(seen[t.id]) ? seen[t.id] : null;
+      seen[t.id] = [was ? was[0] : first ? 0 : now, now]; // the tasks there before the quest began count as old
+    }
+    for (const id of Object.keys(seen)) if (!Array.isArray(seen[id]) || now - seen[id][1] > 14 * 86400000) delete seen[id];
+    try { localStorage.setItem(QSEEN, JSON.stringify(seen)); } catch { /* full: no harm */ }
+  }
+  function questQuick(id) {
+    try {
+      const at = JSON.parse(localStorage.getItem(QSEEN) || '{}')[id];
+      return Array.isArray(at) && Date.now() - at[0] < (Q()?.QUICK_MS || 120000);
+    } catch { return false; }
+  }
+
+  /** Something done: rolled for a prize on the PC (or this phone's engine), then shown. */
+  async function questWin(req, el) {
+    if (!onyx.questWin || !Q()) return;
+    try {
+      const res = await onyx.questWin(req);
+      if (res === true) { toast('Prize kept: it rolls when your PC is in reach.'); return; }
+      if (!res?.win || res.dup) return;
+      setQuest(res.quest);
+      revealWin(res.win, el);
+    } catch (err) {
+      if (!err?.offline) console.warn('quest', err);
+    }
+  }
+  /** A task due earlier than now that was moved to a later day (or off the calendar): one more step toward a boss. */
+  function questPutOff(t, was) {
+    const now = tasks.find((x) => x.id === t.id);
+    const before = was?.date || (was?.start ? ymd(new Date(was.start)) : null);
+    if (!before || !onyx.questMoved) return;
+    const after = now?.date || (now?.start ? ymd(new Date(now.start)) : null);
+    if (after && after <= before) return;
+    onyx.questMoved(t.id).then(() => loadQuest()).catch(() => {});
+  }
+  /** Finished before its time ran out (and on its day): the clock is beaten. */
+  function beatsClock(start, end) {
+    if (!start || !end) return false;
+    const s = new Date(start), e = new Date(end), now = new Date();
+    return sameDay(s, now) && now < e;
+  }
+  const isBoss = (t) => !!questRun.q?.bosses?.[t.id];
+
+  async function loadQuest() {
+    if (!onyx.quest || !Q()) return;
+    try { setQuest(await onyx.quest()); } catch { /* the strip keeps what it had */ }
+  }
+  function setQuest(q) {
+    if (!q || !Number.isFinite(q.level)) return;
+    const bossesBefore = JSON.stringify(questRun.q?.bosses || {});
+    questRun.q = q;
+    paintQuestHud();
+    sceneTarget();
+    if (JSON.stringify(q.bosses || {}) !== bossesBefore) renderTasks();
+  }
+
+  // ---- the strip
+  function buildQuest() {
+    const root = $('#quest');
+    if (!root || !Q()) return;
+    root.hidden = false;
+    document.body.classList.add('has-quest');
+    root.classList.toggle('small', questRun.small);
+    const canvas = h('canvas', { class: 'q-world', onclick: () => openWarrior() });
+    root.replaceChildren(
+      canvas,
+      h('div', { class: 'q-hud' },
+        h('button', { class: 'q-lv', title: 'Your warrior: level, gear and prizes', onclick: () => openWarrior() },
+          h('b', { class: 'q-level' }), h('span', { class: 'q-xp' }, h('i'))),
+        h('div', { class: 'q-stats' }),
+        h('div', { class: 'q-floor' }),
+        h('div', { class: 'q-golden', hidden: true }),
+        h('button', { class: 'q-sprint', title: 'A 15 or 20 minute sprint: see it through for a prize. Sprints back to back raise the luck.', onclick: (e) => sprintMenu(e.currentTarget) }, icon('clock'), h('span', null, 'Sprint')),
+        h('button', { class: 'icon-btn q-small', title: 'Smaller / bigger', onclick: () => {
+          questRun.small = !questRun.small;
+          localStorage.setItem('onyx.quest.small', questRun.small ? '1' : '0');
+          root.classList.toggle('small', questRun.small);
+          sizeQuest();
+        } }, icon('down'))));
+    questRun.ctx = canvas.getContext('2d');
+    sizeQuest();
+    window.addEventListener('resize', sizeQuest);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) questLoop(); });
+    paintQuestHud();
+    questLoop();
+  }
+  function sizeQuest() {
+    const canvas = $('#quest .q-world');
+    if (!canvas) return;
+    const r = canvas.getBoundingClientRect();
+    questRun.dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.max(1, Math.round(r.width * questRun.dpr));
+    canvas.height = Math.max(1, Math.round(r.height * questRun.dpr));
+    questRun.W = r.width / 2; questRun.H = r.height / 2; // the world is drawn in 2 x 2 pixels
+    drawWorld(0);
+  }
+  function paintQuestHud() {
+    const q = questRun.q, root = $('#quest');
+    if (!root || !q) return;
+    $('.q-level', root).textContent = `Lv ${q.level}`;
+    $('.q-xp i', root).style.width = `${Math.round((q.into / q.need) * 100)}%`;
+    $('.q-stats', root).textContent = `ATK ${q.atk} · DEF ${q.def} · HP ${q.hp}${q.forge ? ` · Forge +${q.forge}` : ''}`;
+    const next = q.next;
+    $('.q-floor', root).textContent = `Floor ${q.floor} · ${next.realm}${q.shortBy ? ` · ${next.boss ? 'Boss' : 'Floor ' + next.floor} needs +${q.shortBy}%` : ''}`;
+    $('.q-floor', root).title = q.shortBy ? `Floor ${next.floor} (${next.kind}) is too strong yet. Finish tasks and blocks: every prize makes your warrior stronger.` : '';
+    const g = $('.q-golden', root);
+    g.hidden = !(q.goldenUntil > Date.now());
+    const s = $('.q-sprint', root);
+    s.classList.toggle('on', !!questRun.sprint);
+    if (!questRun.sprint) s.lastChild.textContent = q.chain ? `Sprint · ${q.chain} in a row` : 'Sprint';
+  }
+
+  // ---- sprints: 15 or 20 minutes; stopping early wins nothing
+  function sprintMenu(btn) {
+    if (questRun.sprint) {
+      if (confirm('Stop this sprint? A sprint stopped early wins nothing.')) stopSprint();
+      return;
+    }
+    const r = btn.getBoundingClientRect();
+    const menu = h('div', { class: 'q-menu', css: { left: `${Math.max(8, r.left - 40)}px`, bottom: `${window.innerHeight - r.top + 6}px` } },
+      h('p', null, 'Sprint, then a prize. Three in a row: luck x2. Five: x3.'),
+      ...[15, 20].map((m) => h('button', { class: 'btn primary', onclick: () => { menu.remove(); startSprint(m); } }, `${m} minutes`)),
+      h('button', { class: 'btn ghost', onclick: () => menu.remove() }, 'Not now'));
+    document.body.append(menu);
+    setTimeout(() => document.addEventListener('pointerdown', function away(e) { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('pointerdown', away); } }), 0);
+  }
+  function startSprint(minutes) {
+    const now = Date.now();
+    const current = (nextRun?.items || []).find((x) => +new Date(x.start) <= now && now < +new Date(x.end));
+    questRun.sprint = { minutes, startedAt: now, endAt: now + minutes * 60000, title: current?.title || '' };
+    localStorage.setItem('onyx.quest.sprint', JSON.stringify(questRun.sprint));
+    chime('work');
+    tickSprint();
+    paintQuestHud();
+  }
+  function stopSprint() {
+    questRun.sprint = null;
+    localStorage.removeItem('onyx.quest.sprint');
+    paintQuestHud();
+  }
+  function tickQuest() {
+    tickSprint();
+    const q = questRun.q, g = $('#quest .q-golden');
+    if (!q || !g) return;
+    const left = q.goldenUntil - Date.now();
+    g.hidden = !(left > 0);
+    if (left > 0) g.textContent = `Golden hour ${fmtMS(left)}`;
+  }
+  function tickSprint() {
+    const sp = questRun.sprint;
+    const s = $('#quest .q-sprint');
+    if (!sp || !s) return;
+    const left = sp.endAt - Date.now();
+    if (left > 0) { s.lastChild.textContent = fmtMS(left); return; }
+    stopSprint();
+    chime('rest');
+    questWin({ kind: 'sprint', minutes: sp.minutes, startedAt: sp.startedAt, title: sp.title || `${sp.minutes}-minute sprint` }, $('#quest .q-sprint'));
+  }
+  try {
+    const sp = JSON.parse(localStorage.getItem('onyx.quest.sprint') || 'null');
+    if (sp && sp.endAt > Date.now() - 6 * 3600000) questRun.sprint = sp; // one that ended while Onyx was closed still pays
+  } catch { /* none */ }
+
+  // ---- the reveal: the tile climbs tier by tier, one rising note each; Epic and up take the screen
+  const PENTA = [392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319];
+  function questNote(i, last) {
+    try {
+      const ctx = chime.ctx || (chime.ctx = new AudioContext());
+      ctx.resume?.();
+      const freqs = last && i >= 3 ? [PENTA[i], PENTA[i] * 1.25, PENTA[i] * 1.5] : [PENTA[i]];
+      for (const f of freqs) {
+        const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime;
+        o.type = 'triangle';
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(last ? 0.12 : 0.08, t0 + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + (last ? 0.9 : 0.22));
+        o.connect(g).connect(ctx.destination);
+        o.start(t0);
+        o.stop(t0 + 1);
+      }
+    } catch { /* silent: the colours still climb */ }
+  }
+  function questSound(tier) {
+    const file = tier >= 6 ? 'win-jackpot.flac' : tier >= 3 ? 'win-epic.flac' : 'win-common.flac';
+    try { const a = new Audio(`assets/sounds/${file}`); a.volume = tier >= 3 ? 0.5 : 0.3; a.play().catch(() => {}); } catch { /* silent */ }
+  }
+  function revealWin(win, el) {
+    const Qx = Q();
+    sceneLoot(win);
+    if (win.tier == null) {
+      toast(`${Qx.KINDS[win.kind]}: no prize this time (${(win.why || []).join(', ')})`);
+      return;
+    }
+    const big = win.tier >= 3;
+    const still = reducedMotion();
+    const tile = h('div', { class: 'qr-tile' }, h('b', null), h('small', null));
+    const setTier = (i) => {
+      const t = tierOf(i);
+      tile.style.setProperty('--tc', t.color);
+      tile.firstChild.textContent = t.name;
+      tile.className = `qr-tile t${i}`;
+    };
+    const detail = h('div', { class: 'qr-detail' },
+      win.item ? h('p', { class: 'qr-item' }, win.item.name, h('span', null, ` +${win.item.power} ${Qx.SLOT_NAMES[win.item.slot].toLowerCase()}`)) : h('p', { class: 'qr-item' }, `${win.gold} gold`),
+      h('p', { class: 'qr-xp' }, `+${win.xp} XP${win.item ? ` · +${win.gold} gold` : ''}`),
+      win.boss && h('p', { class: 'qr-why boss' }, 'Boss task beaten'),
+      (win.why || []).filter((w) => !/^boss task/.test(w)).length ? h('p', { class: 'qr-why' }, win.why.filter((w) => !/^boss task/.test(w)).join(' · ')) : null,
+      win.golden && h('p', { class: 'qr-why gold' }, 'Golden hour! Luck x3 for 10 minutes'));
+    detail.hidden = true;
+    let box;
+    if (big) {
+      box = h('div', { class: 'qr-big', onclick: () => box.remove() }, h('div', { class: 'qr-card' }, h('p', { class: 'qr-what' }, win.title || Qx.KINDS[win.kind]), tile, detail));
+      document.body.append(box);
+      setTimeout(() => box.remove(), 9000);
+    } else {
+      box = h('div', { class: 'qr-chip', onclick: () => box.remove() }, tile, detail);
+      $('#toasts').append(box);
+      setTimeout(() => { box.classList.add('going'); setTimeout(() => box.remove(), 300); }, 4200);
+    }
+    const land = () => {
+      setTier(win.tier);
+      tile.classList.add('landed');
+      detail.hidden = false;
+      questNote(win.tier, true);
+      questSound(win.tier);
+      if (el?.isConnected && !still) burstAt(el, tierOf(win.tier).color);
+    };
+    if (still) { land(); return; }
+    let i = 0;
+    setTier(0);
+    questNote(0);
+    const step = () => {
+      if (i >= win.tier) { setTimeout(land, big ? 260 : 120); return; }
+      i++;
+      setTier(i);
+      questNote(i);
+      setTimeout(step, i < 3 ? 160 : 240 + i * 70);
+    };
+    setTimeout(step, 180);
+  }
+
+  // ---- the warrior's sheet: gear, numbers, odds and the last prizes
+  function openWarrior() {
+    const q = questRun.q, Qx = Q();
+    if (!q || !Qx) return;
+    const pct = (p) => (p >= 0.01 ? `${Math.round(p * 1000) / 10}%` : `1 in ${Math.round(1 / p).toLocaleString()}`);
+    const odds = Qx.chances(1);
+    const pane = h('div', { class: 'pane warrior-pane' },
+      h('button', { class: 'icon-btn close', onclick: () => closeSettings() }, icon('x')),
+      h('h3', { class: 'magic-h' }, icon('shield'), `Your warrior · Level ${q.level}`),
+      h('div', { class: 'wq-bar' }, h('i', { css: { width: `${Math.round((q.into / q.need) * 100)}%` } })),
+      h('p', { class: 'hint' }, `${q.into} / ${q.need} XP to level ${q.level + 1} · ${q.wins} wins · ${q.gold} gold, forged +${q.forge} (${q.forgeIn}/${q.forgeNext} to the next)`),
+      h('div', { class: 'wq-stats' },
+        ...[['ATK', q.atk], ['DEF', q.def], ['HP', q.hp], ['Floor', q.floor]].map(([k, v]) => h('div', null, h('small', null, k), h('b', null, v)))),
+      h('p', { class: 'wq-next' }, q.shortBy
+        ? `Floor ${q.next.floor}${q.next.boss ? ', the boss of ' + q.next.realm : ''}, is too strong yet: your warrior needs ${q.shortBy}% more power. Every prize helps.`
+        : `Fighting on into ${q.next.realm}.`),
+      h('h4', null, 'Gear'),
+      h('div', { class: 'wq-gear' }, Qx.SLOTS.map((slot) => {
+        const it = q.gear[slot];
+        return h('div', { class: 'wq-slot', css: { '--tc': it ? tierOf(it.tier).color : 'var(--line-2)' } },
+          h('small', null, Qx.SLOT_NAMES[slot]), h('b', null, it ? it.name : 'Nothing yet'), it && h('span', null, `+${it.power} · ${tierOf(it.tier).name}`));
+      })),
+      h('h4', null, 'Last prizes'),
+      h('div', { class: 'wq-recent' }, q.recent.length ? q.recent.map((w) => h('div', { class: 'wq-win', css: { '--tc': w.tier == null ? 'var(--faint)' : tierOf(w.tier).color } },
+        h('b', null, w.tier == null ? '–' : tierOf(w.tier).name), h('span', null, w.title || Qx.KINDS[w.kind]), h('small', null, Qx.describe(w).replace(/^[A-Za-z]+: /, '')))) : h('p', { class: 'hint' }, 'Finish a task, a block or a sprint: each one rolls for a prize.')),
+      h('h4', null, 'How it works'),
+      h('ul', { class: 'wq-how' },
+        h('li', null, 'Every task ticked, block finished, sprint seen through, evening review, craving beaten and Unstick timer rolls once, on ten tiers.'),
+        h('li', null, `Beat the clock (done before its time runs out): luck x2. Sprints back to back: x2 from the third, x3 from the fifth. A golden hour: x3.`),
+        h('li', null, `Boss tasks (put off ${Qx.BOSS_MOVES} times or more, shown in gold) pay Legendary or better.`),
+        h('li', null, `An Epic at least every 50 rolls (${q.pity.epic} to go), a Legendary every 300 (${q.pity.legendary} to go).`),
+        h('li', null, `Fair play: a task ticked within two minutes of being made wins nothing; after ${Qx.FULL_A_DAY} prizes a day the luck drops, after ${Qx.ROLLS_A_DAY} it rests.`),
+        h('li', null, 'Prizes bring XP (levels), gear and gold. The dungeon\'s chests go to the forge. Your warrior fights on by itself; you make it stronger.')),
+      h('div', { class: 'wq-odds' }, Qx.TIERS.map((t, i) => h('span', { css: { '--tc': t.color }, title: `${t.name}: ${pct(odds[i])}` }, h('b', null, t.name), h('small', null, `${pct(odds[i])} · ${q.counts[i]}`)))));
+    $('#modal').replaceChildren(h('div', { class: 'sheet warrior' }, pane));
+    $('#modal').hidden = false;
+  }
+
+  // ---- the world: walk, fight, climb down; at the floor it cannot beat, rest by the fire and try again
+  const REALM_LOOK = [
+    { wall: '#1a1b24', brick: '#23253a', floor: '#2c2a33', fog: '#8b7cff' },  // The Crypt
+    { wall: '#121c16', brick: '#1b2a20', floor: '#25311f', fog: '#5fd38d' },  // Moss Caves
+    { wall: '#200f0d', brick: '#33160f', floor: '#3a1c12', fog: '#ff7a3d' },  // Ember Halls
+    { wall: '#0f1a24', brick: '#172838', floor: '#1d3140', fog: '#9fd8ff' },  // Frost Deep
+    { wall: '#120d1c', brick: '#1d1530', floor: '#231a38', fog: '#c47cff' },  // The Void
+    { wall: '#1d180c', brick: '#2e2611', floor: '#3a2f12', fog: '#ffd25a' },  // Gilded Vault
+  ];
+  const FLOOR_LEN = 150, FOE_AT = 105;
+  function newScene() {
+    const floor = Math.max(1, questRun.shown + 1);
+    return { floor, x: (floor - 1) * FLOOR_LEN + 10, mode: 'walk', t: 0, foeHp: 1, hp: 1, swing: 0, fx: [], cheer: 0, note: '' };
+  }
+  /** The record moved on: skip floors cleared long ago, so it never takes more than a few to catch up. */
+  function sceneTarget() {
+    const q = questRun.q;
+    if (!q) return;
+    if (!questRun.scene) questRun.scene = newScene();
+    const sc = questRun.scene;
+    if (q.floor - questRun.shown > 6) {
+      const from = questRun.shown + 1;
+      questRun.shown = q.floor - 5;
+      localStorage.setItem('onyx.quest.shown', String(questRun.shown));
+      questRun.scene = { ...newScene(), note: `Cleared floors ${from}–${questRun.shown}` };
+    } else if (sc.mode === 'rest' && sc.floor <= q.floor) {
+      sc.mode = 'walk'; // stronger now: back to the fight
+    }
+    if (questRun.shown > q.floor) { questRun.shown = q.floor; questRun.scene = newScene(); } // a smaller record (another device's view)
+  }
+  function sceneLoot(win) {
+    const sc = questRun.scene;
+    if (!sc) return;
+    sc.cheer = 1.2;
+    sc.fx.push({ kind: 'chest', x: sc.x + 14, y: -10, vy: 0, t: 0, color: win.tier == null ? '#7c7c87' : tierOf(win.tier).color });
+  }
+  function questLoop() {
+    cancelAnimationFrame(questRun.raf);
+    if (!questRun.ctx || document.hidden) return;
+    if (reducedMotion()) { drawWorld(0); return; }
+    // 20 frames a second is plenty for pixels this size, and spares the battery.
+    const frame = (t) => {
+      if (document.hidden) return;
+      questRun.raf = requestAnimationFrame(frame);
+      if (questRun.last && t - questRun.last < 48) return;
+      const dt = Math.min(0.15, (t - (questRun.last || t)) / 1000);
+      questRun.last = t;
+      if (!questRun.small) { stepWorld(dt); drawWorld(t / 1000); }
+    };
+    questRun.last = 0;
+    questRun.raf = requestAnimationFrame(frame);
+  }
+  function stepWorld(dt) {
+    const q = questRun.q, sc = questRun.scene || (questRun.scene = newScene());
+    if (!q) return;
+    sc.t += dt;
+    sc.cheer = Math.max(0, sc.cheer - dt);
+    sc.swing = Math.max(0, sc.swing - dt * 3);
+    const base = (sc.floor - 1) * FLOOR_LEN;
+    const speed = questRun.sprint ? 26 : 16;
+    const foe = Q().monster(sc.floor);
+    const wins = sc.floor <= q.floor;
+    if (sc.mode === 'walk') {
+      if (sc.cheer > 0) return;
+      sc.x += speed * dt;
+      if (sc.x >= base + FOE_AT - 12 && sc.foeHp > 0) { sc.mode = 'fight'; sc.t = 0; sc.blows = 0; sc.hp = 1; sc.foeHp = 1; }
+      if (sc.x >= base + FLOOR_LEN) {
+        questRun.shown = sc.floor;
+        localStorage.setItem('onyx.quest.shown', String(sc.floor));
+        Object.assign(sc, { floor: sc.floor + 1, foeHp: 1, hp: 1, note: '' });
+      }
+    } else if (sc.mode === 'fight') {
+      const f = Q().fight(q, foe);
+      const blows = Math.min(6, Math.max(2, f.blows));
+      if (sc.t > 0.55) {
+        sc.t = 0;
+        sc.blows++;
+        sc.swing = 1;
+        sc.fx.push({ kind: 'num', x: base + FOE_AT, y: 6, t: 0, text: String(Math.round(f.dealt)), color: '#fff' });
+        if (wins) sc.foeHp = Math.max(0, 1 - sc.blows / blows);
+        else { sc.foeHp = Math.max(0.15, 1 - sc.blows / (blows * 2.5)); sc.hp = Math.max(0, 1 - sc.blows / 4); }
+        if (wins && sc.foeHp <= 0) {
+          for (let i = 0; i < 10; i++) sc.fx.push({ kind: 'spark', x: base + FOE_AT, y: 18, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 30, t: 0, color: REALM_LOOK[realmIndex(sc.floor)].fog });
+          sc.mode = 'walk';
+        } else if (!wins && sc.hp <= 0) {
+          sc.mode = 'rest'; sc.t = 0; sc.x = base + FOE_AT - 40;
+          sc.note = `${foe.boss ? 'Boss' : 'Floor ' + sc.floor}: +${q.shortBy}% power needed`;
+        }
+      }
+    } else if (sc.mode === 'rest') {
+      if (sc.t > 30) { sc.mode = 'walk'; sc.hp = 1; sc.foeHp = 1; sc.t = 0; }
+    }
+    for (const p of sc.fx) {
+      p.t += dt;
+      if (p.kind === 'spark') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt; }
+      if (p.kind === 'num') p.y -= 10 * dt;
+      if (p.kind === 'chest') { p.vy += 120 * dt; p.y = Math.min((questRun.H || 30) - 9, p.y + p.vy * dt); p.x = Math.max(p.x, sc.x + 10); }
+    }
+    sc.fx = sc.fx.filter((p) => p.t < (p.kind === 'chest' ? 2.2 : p.kind === 'num' ? 0.8 : 0.9));
+  }
+  const realmIndex = (floor) => Math.floor((Math.max(1, floor) - 1) / 10) % REALM_LOOK.length;
+  function drawWorld(time) {
+    const ctx = questRun.ctx, q = questRun.q;
+    if (!ctx) return;
+    const W = questRun.W || 300, H = questRun.H || 30, dpr = questRun.dpr;
+    const sc = questRun.scene || (questRun.scene = newScene());
+    ctx.setTransform(2 * dpr, 0, 0, 2 * dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    const look = REALM_LOOK[realmIndex(sc.floor)];
+    const cam = Math.round(sc.x - W * 0.3);
+    const px = (x) => Math.round(x - cam);
+    const R = (x, y, w, hh, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, hh); };
+    const ground = H - 5;
+    // Walls: bricks scroll at half speed.
+    R(0, 0, W, H, look.wall);
+    const off = Math.round(cam * 0.5);
+    for (let row = 0; row * 5 < ground; row++) {
+      for (let bx = -((off + row * 6) % 12) - 12; bx < W; bx += 12) R(bx, row * 5, 11, 4, look.brick);
+    }
+    // Torches every 60 world pixels, flickering.
+    for (let tx = Math.floor(cam / 60) * 60; tx < cam + W + 60; tx += 60) {
+      const x = px(tx + 30);
+      R(x, 9, 1, 4, '#6b4a2a');
+      const flick = Math.sin(time * 13 + tx) > 0 ? '#ffb340' : '#ff7a3d';
+      R(x - 1 + (Math.sin(time * 7 + tx) > 0.3 ? 1 : 0), 6, 2, 3, flick);
+      ctx.globalAlpha = 0.08; R(x - 6, 3, 13, 12, '#ffb340'); ctx.globalAlpha = 1;
+    }
+    // The floor, with stairs down at the end of each level.
+    R(0, ground, W, H - ground, look.floor);
+    R(0, ground, W, 1, '#00000055');
+    const base = (sc.floor - 1) * FLOOR_LEN;
+    for (const f of [sc.floor - 1, sc.floor, sc.floor + 1]) {
+      const sx = px(f * FLOOR_LEN - 6);
+      if (sx < -20 || sx > W + 20) continue;
+      for (let i = 0; i < 4; i++) R(sx + i * 2, ground - 4 + i, 6 - i * 2 + 2, 1, '#00000088');
+    }
+    // The fire, while resting.
+    if (sc.mode === 'rest') {
+      const fx = px(sc.x - 8);
+      R(fx - 2, ground - 1, 6, 1, '#6b4a2a');
+      for (let i = 0; i < 3; i++) R(fx + i - 1 + (Math.sin(time * 9 + i) > 0 ? 1 : 0), ground - 3 - i, 2, 2, i ? '#ffb340' : '#ff5c3d');
+    }
+    // The monster of this floor (still there unless beaten).
+    if (sc.foeHp > 0 || sc.mode === 'fight') drawFoe(R, px(base + FOE_AT), ground, Q()?.monster(sc.floor), time, look, sc.mode === 'fight' && sc.swing > 0.6);
+    if (sc.mode === 'fight' || (sc.mode === 'rest' && sc.foeHp > 0)) {
+      R(px(base + FOE_AT) - 4, 2, 12, 2, '#00000099');
+      R(px(base + FOE_AT) - 4, 2, Math.round(12 * sc.foeHp), 2, '#ff5c6c');
+    }
+    // The warrior.
+    drawWarrior(R, px(sc.x), ground, q?.gear || {}, sc, time);
+    if (sc.mode === 'fight') { R(px(sc.x) - 5, 2, 9, 2, '#00000099'); R(px(sc.x) - 5, 2, Math.round(9 * sc.hp), 2, '#4fd18b'); }
+    // Effects: chests, sparks.
+    for (const p of sc.fx) {
+      if (p.kind === 'spark') { ctx.globalAlpha = Math.max(0, 1 - p.t / 0.9); R(px(p.x), p.y, 1, 1, p.color); ctx.globalAlpha = 1; }
+      if (p.kind === 'chest') {
+        const x = px(p.x), y = Math.round(p.y);
+        const open = p.t > 0.9;
+        R(x, y + 2, 7, 5, '#6b4a2a'); R(x, y + (open ? 0 : 2), 7, 2, p.color); R(x + 3, y + 4, 1, 1, '#ffd25a');
+        if (open) { ctx.globalAlpha = Math.max(0, 1 - (p.t - 0.9) / 1.3); R(x + 1, y - 6, 5, 6, p.color); ctx.globalAlpha = 1; }
+      }
+    }
+    // Golden hour: a warm wash and drifting motes.
+    if (q?.goldenUntil > Date.now()) {
+      ctx.globalAlpha = 0.1; R(0, 0, W, H, '#ffd25a'); ctx.globalAlpha = 1;
+      for (let i = 0; i < 12; i++) R((i * 53 + time * 9 * (1 + (i % 3))) % W, (i * 7 + Math.sin(time + i) * 3 + 30) % ground, 1, 1, '#fff2a8');
+    }
+    // Words: in screen pixels, over the world.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.font = '600 10px "Segoe UI Variable", "Segoe UI", sans-serif';
+    ctx.textBaseline = 'top';
+    for (const p of sc.fx) if (p.kind === 'num') { ctx.globalAlpha = Math.max(0, 1 - p.t / 0.8); ctx.fillStyle = p.color; ctx.fillText(p.text, px(p.x) * 2 + 6, p.y * 2); ctx.globalAlpha = 1; }
+    const label = sc.note || (q ? `Floor ${sc.floor}${Q()?.monster(sc.floor).boss ? ' · Boss' : ''}` : '');
+    if (label) { ctx.fillStyle = '#ffffffb0'; ctx.fillText(label, 8, 5); }
+  }
+  function drawWarrior(R, x, ground, gear, sc, time) {
+    const tc = (slot, plain) => (gear[slot] ? tierOf(gear[slot].tier).color : plain);
+    const walking = sc.mode === 'walk' && sc.cheer <= 0;
+    const step = walking ? (Math.floor(time * 8) % 2) : 0;
+    const sitting = sc.mode === 'rest';
+    const y = ground - (sitting ? 10 : 13) - (sc.cheer > 0 ? Math.round(Math.abs(Math.sin(time * 10)) * 2) : 0);
+    // Legs and boots.
+    if (!sitting) { R(x + 1, y + 9, 1, 3 - step, '#3a3a44'); R(x + 3, y + 9, 1, 2 + step, '#3a3a44'); R(x + 1, y + 12 - step, 2, 1, tc('boots', '#5a4632')); R(x + 3, y + 11 + step, 2, 1, tc('boots', '#5a4632')); }
+    else R(x, y + 9, 6, 2, tc('boots', '#5a4632'));
+    // Body (armour), head, helm.
+    R(x, y + 4, 5, 5, tc('armor', '#6c6f80'));
+    if (gear.charm) R(x + 2, y + 5, 1, 1, tc('charm', '#fff'));
+    R(x + 1, y + 1, 3, 3, '#e0b48c');
+    R(x + 3, y + 2, 1, 1, '#1a1a1a');
+    R(x, y, 5, 2, tc('helm', '#8a8d99'));
+    // The blade: up when walking, out in a swing, high in a cheer.
+    const blade = tc('weapon', '#c9ccd6');
+    if (sc.swing > 0.5) { R(x + 5, y + 5, 7, 1, blade); R(x + 5, y + 6, 1, 1, '#6b4a2a'); }
+    else if (sc.cheer > 0) { R(x + 5, y - 5, 1, 8, blade); R(x + 4, y + 2, 3, 1, '#6b4a2a'); }
+    else { R(x + 5, y + 1, 1, 6, blade); R(x + 4, y + 6, 3, 1, '#6b4a2a'); }
+  }
+  function drawFoe(R, x, ground, m, time, look, hit) {
+    if (!m) return;
+    const bob = Math.round(Math.sin(time * 4) * 1);
+    const flash = hit ? '#ffffff' : null;
+    const c = (col) => flash || col;
+    switch (m.kind) {
+      case 'slime': { const sq = Math.sin(time * 6) > 0 ? 1 : 0; R(x - 4, ground - 5 + sq, 9, 5 - sq, c('#4fd18b')); R(x - 2, ground - 4 + sq, 1, 1, '#000'); R(x + 1, ground - 4 + sq, 1, 1, '#000'); break; }
+      case 'bat': { const wy = Math.sin(time * 18) > 0 ? -2 : 1; const y = ground - 16 + bob * 2; R(x - 1, y, 3, 3, c('#5b4a6b')); R(x - 5, y + wy, 4, 1, c('#5b4a6b')); R(x + 2, y + wy, 4, 1, c('#5b4a6b')); R(x, y + 1, 1, 1, '#ff5c6c'); break; }
+      case 'skeleton': { const y = ground - 14; R(x - 1, y, 4, 4, c('#e8e4d8')); R(x, y + 1, 1, 1, '#000'); R(x - 1, y + 5, 4, 5, c('#cfcabb')); R(x - 1, y + 10, 1, 4, c('#cfcabb')); R(x + 2, y + 10, 1, 4, c('#cfcabb')); R(x - 3, y + 6, 1, 6, c('#9a958a')); break; }
+      case 'spider': { const y = ground - 6; R(x - 3, y, 7, 4, c('#2a2230')); R(x - 1, y + 1, 1, 1, '#ff5c6c'); R(x + 1, y + 1, 1, 1, '#ff5c6c'); for (let i = 0; i < 3; i++) { const k = (Math.floor(time * 8) + i) % 2; R(x - 6 + i, y + 3 + k, 1, 3 - k, c('#2a2230')); R(x + 5 - i, y + 3 + k, 1, 3 - k, c('#2a2230')); } break; }
+      case 'golem': { const y = ground - 17; R(x - 4, y + 4, 9, 9, c('#6d6a63')); R(x - 2, y, 5, 4, c('#827e75')); R(x - 1, y + 1, 1, 1, look.fog); R(x + 1, y + 1, 1, 1, look.fog); R(x - 6, y + 5, 2, 7, c('#6d6a63')); R(x + 5, y + 5, 2, 7, c('#6d6a63')); R(x - 3, y + 13, 3, 4, c('#5b5852')); R(x + 1, y + 13, 3, 4, c('#5b5852')); break; }
+      case 'wraith': { const y = ground - 18 + bob * 2; ctx2(R, () => { R(x - 3, y, 7, 10, c('#b07cff')); R(x - 2, y + 10, 5, 3, c('#b07cff')); R(x - 1, y + 13, 3, 2, c('#b07cff')); }); R(x - 1, y + 3, 1, 1, '#fff'); R(x + 1, y + 3, 1, 1, '#fff'); break; }
+      default: { // the boss: big, crowned, in the realm's colour
+        const y = ground - 22;
+        R(x - 6, y + 5, 13, 14, c('#1d1a22')); R(x - 4, y, 9, 6, c('#2a2630')); R(x - 4, y - 3, 9, 2, '#ffd25a'); R(x - 4, y - 5, 1, 2, '#ffd25a'); R(x, y - 5, 1, 2, '#ffd25a'); R(x + 4, y - 5, 1, 2, '#ffd25a');
+        R(x - 2, y + 2, 2, 1, '#ff3d3d'); R(x + 1, y + 2, 2, 1, '#ff3d3d');
+        R(x - 9, y + 7, 3, 9, c(look.fog)); R(x + 7, y + 7, 3, 9, c(look.fog)); R(x - 4, y + 19, 3, 3, c('#1d1a22')); R(x + 2, y + 19, 3, 3, c('#1d1a22'));
+      }
+    }
+  }
+  function ctx2(R, draw) { const ctx = questRun.ctx; ctx.globalAlpha = 0.75; draw(); ctx.globalAlpha = 1; }
+
   // ---- Unstick (1.144.0, unstick.js): when you know what to do and can't start
   // Pick what's in the way, do the first card. Or "Don't make me choose": breathe, shrink the
   // first step, five minutes. The timer keeps going if the sheet is closed, and rings at the end.
@@ -878,6 +1394,7 @@
       unstickRun.timer = null;
       try { chime('work'); } catch { /* the toast says it */ }
       toast(`${Math.round(unstickRun.total / 60000)} minutes done. Stop or keep going: both count.`);
+      questWin({ kind: 'unstick', ref: String(unstickRun.endAt), title: unstickRun.task || 'Got unstuck' });
     }, 250);
     unstickRun.onTick?.(unstickRun.total);
   }
@@ -1172,6 +1689,7 @@
         try {
           const s = await onyx.cravingLog({ outcome, triggers: [...picked], plan: plan.value, secs, at: cravingRun.began });
           showStats(s);
+          if (outcome === 'passed') questWin({ kind: 'craving', ref: String(cravingRun.began), title: 'Craving ridden out' });
           toast(outcome === 'passed' ? 'Craving beaten. It counts.' : 'Logged. Back on track.');
           close();
         } catch (err) {
@@ -1298,6 +1816,7 @@
         if (day === today) aarRun.today = r;
         if (day === ymd(addDays(new Date(), -1))) aarRun.yesterday = r;
         paintAar();
+        if (r && String(r.did || '').trim() && (day === today || day === ymd(addDays(new Date(), -1)))) questWin({ kind: 'aar', ref: day, title: 'Evening review' });
         toast(r ? 'Review saved' : 'Review cleared');
         if (close) closeSettings();
         else status.textContent = r ? `Saved ${fmtTime(new Date())}` : '';
@@ -2998,6 +3517,7 @@
       fail(err);
     }
     await loadTasks(true);
+    questPutOff(t, was); // put off to a later day: three times makes it a boss task
     refetch(true);
   }
 
@@ -5768,6 +6288,7 @@
     try {
       const res = await onyx.tasks(force);
       tasks = res.tasks;
+      questSeen(tasks);
       showProblems(res.errors);
       noteInbox(res.inbox || []);
     } catch (err) {
@@ -5909,12 +6430,12 @@
     const when = t.start ? `${fmtDay(new Date(t.start))}, ${fmtTime(new Date(t.start))}` : t.date ? fmtDay(fromYmd(t.date)) : '';
     // Draggable onto a cluster on the globe (see dropOnGlobe).
     const row = h('div', {
-      class: `task${t.offline ? ' offline' : ''}${t.unsaved ? ' unsaved' : ''}`, css: { '--c': t.color }, draggable: !MOBILE,
+      class: `task${t.offline ? ' offline' : ''}${t.unsaved ? ' unsaved' : ''}${isBoss(t) ? ' boss' : ''}`, css: { '--c': t.color }, draggable: !MOBILE,
       ondragstart: (e) => taskDragStart(t, e), ondragend: taskDragEnd,
     },
       h('button', { class: 'tick', title: 'Mark done (moves it to Archived)', onclick: () => completeTask(t, row) }, icon('check')),
       h('div', { class: 'task-body', onclick: (e) => openTask(t, e.currentTarget.getBoundingClientRect()) },
-        h('div', { class: 'task-name' }, t.label),
+        h('div', { class: 'task-name' }, isBoss(t) && h('span', { class: 'boss-tag', title: `Boss task: put off ${questRun.q.bosses[t.id]} times. Finish it for a Legendary prize or better.` }, 'Boss'), t.label),
         h('div', { class: 'task-meta' }, t.unsaved && h('span', { class: 'not-saved', title: `Turned down: ${t.error || 'it could not be saved'}. Kept on this phone until it is.` }, 'Not saved'),
           when && h('span', null, when), callBadge(t),
           repeatBadge(t) && h('span', {
@@ -6339,6 +6860,9 @@
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       const next = res?.next?.date ? ` · next one ${fmtDay(fromYmd(res.next.date))}` : '';
       recordAction(`Done: "${t.label}"${next}`, () => onyx.updateTask(t.id, { done: false }), () => onyx.updateTask(t.id, { done: true }));
+      // The quest: a prize roll. Beat the clock: done before the end of the time it was planned into.
+      const planned = t.start ? new Date(new Date(t.start).getTime() + (t.minutes || 30) * 60000) : null;
+      questWin({ kind: 'task', ref: t.id, title: t.label, quick: questQuick(t.id), clock: !!planned && beatsClock(t.start, planned) }, row?.querySelector('.tick') || null);
       await loadTasks();
       refetch();
       return true;
@@ -6357,6 +6881,11 @@
       const wait = hold - (Date.now() - t0);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       recordAction(`Done: "${src.title}"`, () => onyx.setEventDone(src.id, false), () => onyx.setEventDone(src.id, true));
+      // The quest: a block that has run (ten minutes, or half of it) rolls for a prize; done before its end beats the clock.
+      const s0 = src.start && !src.allDay ? new Date(src.start) : null;
+      if (s0 && src.end && Date.now() - s0 >= Math.min(10 * 60000, (new Date(src.end) - s0) / 2)) {
+        questWin({ kind: 'block', ref: `${src.id}|${ymd(s0)}`, title: src.title, clock: beatsClock(src.start, src.end) });
+      }
       refetch();
       return true;
     } catch (err) {
@@ -15668,7 +16197,7 @@
     buildNews();
     pageUp();
     refreshPomodoros();
-    setInterval(() => { tickPomodoro(); tickNext(); tickPopups(); tickDue(); readRinging(); }, 1000);
+    setInterval(() => { tickPomodoro(); tickNext(); tickPopups(); tickDue(); readRinging(); tickQuest(); }, 1000);
     readRinging(true); // anything going off as the app opens: the Turn off bar, straight away
     setInterval(refreshPomodoros, 60000);
 
@@ -15816,6 +16345,7 @@
     if (!onyx.isPhone && onyx.desktops) setTimeout(() => onyx.desktops().then((d) => { if (d.cloud?.ask) showDriveAsk(d.cloud.ask); }).catch(() => {}), 4000);
     setInterval(() => { refetch(true); loadTasks(true); }, 5 * 60000);
     if (onyx.isPhone && !onyx.isWeb) { showNoPc(); setInterval(showNoPc, 20000); } // the "needs your PC" bar follows the setup as it goes
+    if (onyx.quest && window.OnyxQuest) { buildQuest(); loadQuest(); setInterval(loadQuest, 60000); } // the warrior's quest: wins from other devices too
     window.addEventListener('resize', () => { if (!MOBILE) closePopover(); });
   }
 

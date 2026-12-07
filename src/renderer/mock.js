@@ -54,6 +54,21 @@
   ];
   const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const mockCravings = Array.from({ length: 14 }, () => ({ outcome: 'passed', triggers: [] }));
+  // The warrior's quest (quest.js): a week of wins already won, unless ?quest=new. ?quest=boss makes the first
+  // task a boss task; ?quest=golden starts a golden hour.
+  const questMode = new URLSearchParams(location.search).get('quest') || '';
+  const mockQuest = { wins: {}, moves: {} };
+  if (globalThis.OnyxQuest && questMode !== 'new') {
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const t0 = Date.now() - 7 * 86400000;
+    for (let i = 0; i < 70; i++) {
+      const w = OnyxQuest.decide(mockQuest.wins, {}, { kind: i % 5 ? 'task' : 'block', ref: `seed${i}`, title: `Earlier win ${i + 1}` }, t0 + i * 2.3 * 3600000, rand);
+      mockQuest.wins[w.id] = w;
+    }
+    if (questMode === 'boss') mockQuest.moves['g1/tl~main/in1'] = 3;
+    if (questMode === 'golden') { const g = Object.values(mockQuest.wins).at(-1); g.golden = Date.now() + 8 * 60000; g.at = Date.now() - 60000; }
+  }
   const mockAars = { [ymdOf(new Date(Date.now() - 86400000))]: { did: '- Gym (7:00 AM)\n- Grant draft, intro done', better: 'Opened email before the first block and lost 40 minutes.', plan: 'Phone in the drawer, then grant section 2 at 9:00.\nEmail only after lunch.', at: Date.now() - 50000000, updated: Date.now() - 50000000 } };
   let tasks = [
     { id: 'g1/tl~main/in1', title: 'Renew car insurance', label: 'Renew car insurance', arrived: true, provider: 'google', listName: 'My Tasks', date: null, time: null, start: null, call: null, notes: 'Quote from the broker is in my email.' },
@@ -895,6 +910,16 @@
     aarGet: async (day) => mockAars[day] || null,
     cravings: async () => ({ beaten: mockCravings.filter((c) => c.outcome === 'passed').length, week: 3, slips: mockCravings.filter((c) => c.outcome === 'slip').length, lastSlip: null, days: 6, plan: mockCravings.findLast((c) => c.plan)?.plan || '', triggers: [] }),
     cravingLog: async (e) => { mockCravings.push({ ...e, at: Date.now() }); return onyx.cravings(); },
+    quest: async () => OnyxQuest.summary(mockQuest.wins, mockQuest.moves),
+    questWin: async (req) => {
+      const res = OnyxQuest.decide(mockQuest.wins, mockQuest.moves, req);
+      if (res.error) throw new Error(res.error);
+      if (res.dup) return { win: res.win, dup: true, quest: await onyx.quest() };
+      mockQuest.wins[res.id] = res;
+      if (req.kind === 'task') delete mockQuest.moves[req.ref];
+      return { win: res, quest: await onyx.quest() };
+    },
+    questMoved: async (id) => (mockQuest.moves[id] = (mockQuest.moves[id] || 0) + 1),
     aarSet: async (day, f) => { const r = { ...mockAars[day], ...f, updated: Date.now() }; if (!['did', 'better', 'plan'].some((k) => String(r[k] || '').trim())) { delete mockAars[day]; return null; } mockAars[day] = r; return r; },
     aarRecent: async () => Object.entries(mockAars).map(([day, r]) => ({ day, ...r })),
     proofGet: async () => {

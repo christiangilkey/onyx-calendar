@@ -148,6 +148,10 @@ const handlers = {
   // The craving breaker (1.153.0): the numbers, and one craving logged.
   cravings: () => require('./cravings').stats(),
   'craving:log': (entry) => require('./cravings').log(entry),
+  // The warrior's quest (1.158.0): the warrior and the dungeon, a win rolled for a prize, and a task put off.
+  quest: () => require('./quest').get(),
+  'quest:win': (req) => require('./quest').win(req),
+  'quest:moved': (id) => require('./quest').moved(id),
   'proof:get': (days) => { const p = require('./proof'); const s = p.summary(days || 14); return { ...s, line: p.line(s) }; },
   'blockTasks:tick': (id, taskId, done) => hub.tickBlockTask(id, taskId, done),
   'eventColor:set': (key, color) => hub.setEventColor(key, color),

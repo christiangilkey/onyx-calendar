@@ -179,7 +179,7 @@
     return null;
   }
 
-  const CACHED = new Set(['state', 'events', 'tasks', 'globe', 'goals', 'blockLists']);
+  const CACHED = new Set(['state', 'events', 'tasks', 'globe', 'goals', 'quest', 'blockLists']);
 
   // The home-screen widgets fetch from the PC themselves: they get its address and token
   // from here, and a nudge to refresh after anything is changed in the app.
@@ -420,7 +420,7 @@
     'task:create', 'task:update', 'task:move', 'task:resize', 'task:delete', 'task:backburner', 'task:repeat', 'inbox:dismiss',
     'tags:set', 'memo:set', 'pomodoro:set', 'blockTasks:set', 'blockLinks:set', 'blockTasks:tick', 'eventColor:set', 'aware:set',
     'note:create', 'note:update', 'note:delete', 'board:save', 'board:delete', 'timeChunk:save', 'timeChunk:delete', 'goal:step', 'goal:update', 'pin:update', 'pin:remove', 'focus:log',
-    'blockList:save', 'blockList:delete', 'craving:log',
+    'blockList:save', 'blockList:delete', 'craving:log', 'quest:win', 'quest:moved',
   ]);
   let outbox = read(OUTBOX, []);
   const ids = read(IDS, {});
@@ -1120,6 +1120,9 @@
     aarGet: (day) => call('aar:get', day),
     cravings: () => call('cravings'),
     cravingLog: (entry) => call('craving:log', entry),
+    quest: () => call('quest'),
+    questWin: (req) => call('quest:win', req),
+    questMoved: (id) => call('quest:moved', id),
     aarSet: (day, fields) => call('aar:set', day, fields),
     aarRecent: (limit) => call('aar:recent', limit),
     proofGet: (days) => call('proof:get', days),

@@ -2,6 +2,20 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
+  "version": "1.158.0",
+  "date": "2026-12-07",
+  "title": "The warrior's quest: a prize for everything you get done, and a world it feeds",
+  "items": [
+   "New: a prize for every real win, not just in Hyperfocus. Ticking off a task, finishing a block, seeing a sprint through, the evening review, beating a craving and an Unstick timer each roll once on ten tiers, from Common to Eternal. The tile climbs tier by tier with a rising note each step; Epic and up take over the screen.",
+   "New: Sprint, at the bottom right. Pick 15 or 20 minutes, see it through and it rolls a prize. Sprints back to back raise the luck: x2 from the third in a row, x3 from the fifth. A sprint stopped early wins nothing.",
+   "New: beat the clock. A block, or a task planned into the day, finished before its time runs out rolls with double luck.",
+   "New: boss tasks. A task put off to a later day three times turns gold in your list. Finishing it pays Legendary or better.",
+   "New: the warrior's world, a strip at the bottom of the screen. Your warrior walks down through a dungeon by itself, floor by floor, fighting what it meets. Every tenth floor has a boss, and every ten floors a new realm. Prizes bring XP (levels), gear (weapon, armour, helm, boots, charm, coloured by tier) and gold; the dungeon's chests go to the forge. At a floor it can't beat yet, it rests by a fire and the strip says how much stronger it needs to get. Click it to see your warrior's gear, numbers, odds and last prizes. The arrow makes it smaller.",
+   "Also: a golden hour now and then (luck x3 for 10 minutes), an Epic at least every 50 prizes and a Legendary every 300.",
+   "Fair play: a task ticked within two minutes of being made wins nothing, luck drops after 25 prizes in a day and rests after 50. Your prizes and your warrior are the same on your PC and your phone."
+  ]
+ },
+ {
   "version": "1.157.0",
   "date": "2026-12-07",
   "title": "The phone says when it still needs your PC, until it doesn't",

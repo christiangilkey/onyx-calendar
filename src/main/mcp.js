@@ -359,7 +359,7 @@ function send(res, code, body, headers = {}) {
 
 // Commands the Android app may run (see api.js), set by main.js.
 let appApi = {};
-const READS = new Set(['ping', 'state', 'cravings', 'native:feed', 'goal:plan', 'source:read', 'ai:breakdownPlan', 'events', 'tasks', 'refresh', 'emails', 'bugs:report', 'phone:starts', 'share:senders', 'share:pages', 'share:email', 'share:notion']);
+const READS = new Set(['ping', 'state', 'cravings', 'quest', 'native:feed', 'goal:plan', 'source:read', 'ai:breakdownPlan', 'events', 'tasks', 'refresh', 'emails', 'bugs:report', 'phone:starts', 'share:senders', 'share:pages', 'share:email', 'share:notion']);
 
 async function appRpc(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST.' }, { Allow: 'POST' });

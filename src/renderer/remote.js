@@ -134,11 +134,38 @@
 
   const cacheKey = (name, args) => CACHE + name + (name === 'events' ? `.${args[0]}.${args[1]}` : '');
 
-  // Events seen in any range, so a slightly different range can still be shown offline.
-  function rememberEvents(list) {
-    const all = new Map(read(`${CACHE}events.all`, []).map((e) => [e.id, e]));
+  // Events seen in any range, so a slightly different range can still be shown offline. What the PC
+  // just gave for a range stands for it, unless a calendar couldn't be read (so an entry deleted on the PC
+  // goes here too); a month back is enough.
+  function rememberEvents(list, range) {
+    const [from, to] = (range || []).map((t) => new Date(t).getTime());
+    const old = Date.now() - 31 * 86400000;
+    const all = new Map(read(`${CACHE}events.all`, [])
+      .filter((e) => !(from < to && new Date(e.end).getTime() > from && new Date(e.start).getTime() < to))
+      .map((e) => [e.id, e]));
     for (const e of list) all.set(e.id, e);
-    write(`${CACHE}events.all`, [...all.values()].sort((a, b) => (a.start < b.start ? 1 : -1)).slice(0, 2500));
+    write(`${CACHE}events.all`, [...all.values()].filter((e) => new Date(e.end).getTime() > old)
+      .sort((a, b) => (a.start < b.start ? -1 : 1)).slice(0, 3000));
+  }
+
+  // The weeks around today, kept from the PC whenever it answers (1.156.0). Before, only the days that
+  // had been opened were kept, so with the PC off or out of reach a day not opened yet showed empty.
+  const WARM_EVERY = 20 * 60000, WARM_BACK = 7, WARM_AHEAD = 42;
+  const warm = { at: 0, busy: false };
+  function warmCache() {
+    if (warm.busy || Date.now() - warm.at < WARM_EVERY) return;
+    warm.busy = true;
+    warm.at = Date.now();
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    const start = new Date(day), end = new Date(day);
+    start.setDate(start.getDate() - WARM_BACK);
+    end.setDate(end.getDate() + WARM_AHEAD);
+    const range = [start.toISOString(), end.toISOString()];
+    reach('events', range)
+      .then((body) => { if (body?.ok && body.value?.events) rememberEvents(body.value.events, body.value.errors?.length ? null : range); else warm.at = 0; })
+      .catch(() => { warm.at = 0; })
+      .finally(() => { warm.busy = false; });
   }
 
   function fromCache(name, args) {
@@ -285,7 +312,7 @@
       const value = await engine.call(name, args);
       if (QUEUEABLE.has(name)) feedNative(); // a change made here: on the lock screen too
       if (CACHED.has(name)) write(cacheKey(name, args), value);
-      if (name === 'events' && value?.events) rememberEvents(value.events);
+      if (name === 'events' && value?.events) rememberEvents(value.events, value.errors?.length ? null : args);
       return overlay(name, args, value);
     } catch (err) {
       if (!isNet(err)) throw err;
@@ -373,7 +400,7 @@
       throw new Error(body.error);
     }
     if (CACHED.has(name)) write(cacheKey(name, args), body.value);
-    if (name === 'events') rememberEvents(body.value.events);
+    if (name === 'events') { rememberEvents(body.value.events, body.value.errors?.length ? null : args); setTimeout(warmCache, 1500); }
     nudgeWidget(name);
     if (own) engine.active(false); // the PC answers: the engine rests (it catches up through Drive when needed)
     else maybeSetUp(); // and a phone that doesn't work on its own yet asks to

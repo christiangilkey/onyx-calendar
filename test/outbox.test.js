@@ -17,7 +17,7 @@ function makePC() {
   const pc = { up: true, dropNextAnswer: false, events: [], tasks: [], seq: 0, calls: [] };
   mcp.setAppApi({
     state: async () => ({ version: 'test', calendars: [{ id: 'cal', name: 'Mine', color: '#4aa8ff', kind: 'calendar', writable: true }] }),
-    events: async () => ({ events: pc.events.map((e) => ({ ...e })), errors: [] }),
+    events: async (from, to) => ({ events: pc.events.filter((e) => !e.end || !from || (e.end > from && e.start < to)).map((e) => ({ ...e })), errors: [] }),
     'event:create': async (d) => {
       if (pc.internetDown) throw offlineError(new TypeError('fetch failed'), 'https://www.googleapis.com/calendar/v3/calendars/x/events');
       const e = { kind: 'event', ...d, id: `cal/${++pc.seq}` }; pc.events.push(e); return e;
@@ -335,4 +335,23 @@ test('pairing that cannot reach the PC says where it tried, and the next try rea
   await phone.pairLink(link);
   assert.ok(pc.tries > before, 'the second scan asks the PC, not the memory of the first one failing');
   assert.equal(phone.paired(), true);
+});
+
+test('with the PC off, a day never opened on the phone still shows its entries (the coming weeks are kept)', async () => {
+  const at = (days, h) => { const d = new Date(); d.setHours(h, 0, 0, 0); d.setDate(d.getDate() + days); return d.toISOString(); };
+  const range = (days) => [at(days, 0), at(days + 1, 0)];
+  const pc = makePC(), phone = makePhone(pc);
+  pc.events = [
+    { id: 'cal/today', kind: 'event', title: 'Breakfast', start: at(0, 9), end: at(0, 10) },
+    { id: 'cal/soon', kind: 'event', title: 'Physical therapy', start: at(1, 9), end: at(1, 10) },
+    { id: 'cal/later', kind: 'event', title: 'Dinner', start: at(20, 19), end: at(20, 20) },
+  ];
+  await phone.events(...range(0)); // only today is opened
+  await new Promise((r) => setTimeout(r, 1700)); // the coming weeks are fetched in the background
+  pc.events = pc.events.filter((e) => e.id !== 'cal/today'); // deleted on the PC, then the day is opened again
+  await phone.events(...range(0));
+  pc.up = false;
+  assert.deepEqual(plain((await phone.events(...range(1))).events.map((e) => e.title)), ['Physical therapy']);
+  assert.deepEqual(plain((await phone.events(...range(20))).events.map((e) => e.title)), ['Dinner']);
+  assert.deepEqual(plain((await phone.events(...range(0))).events.map((e) => e.title)), [], 'deleted on the PC: gone here too');
 });

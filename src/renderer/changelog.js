@@ -2,6 +2,15 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
+  "version": "1.156.0",
+  "date": "2026-12-07",
+  "title": "The phone keeps the coming six weeks, not only the days you opened",
+  "items": [
+   "Fixed: with the PC off or out of reach, the phone showed only the days you had already opened while it could reach the PC. A day you hadn't opened yet (a new week, tomorrow) came up empty, even with entries on your calendar. Now, each time the phone reaches the PC, it quietly saves everything from a week back to six weeks ahead, so those days show your entries with the PC off.",
+   "An entry deleted on the PC now goes from the phone's saved copy too, instead of lingering there."
+  ]
+ },
+ {
   "version": "1.155.0",
   "date": "2026-12-03",
   "title": "Warriors with grit",

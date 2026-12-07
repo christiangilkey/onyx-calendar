@@ -125,8 +125,9 @@ test('Magic add: changing the tasks lays them out again without asking Claude', 
 
 test('Magic add: today starts from now, and an empty request or a finished day says so', async () => {
   reset({ key: '' });
-  const { from } = magic.windowOf(ymd(new Date()), { start: '00:00', end: '23:59' });
-  assert.ok(from >= Date.now(), 'nothing is planned in the past');
+  const late = new Date().getHours() === 23 && new Date().getMinutes() >= 54; // run in the day's last minutes, the day is over
+  if (late) assert.throws(() => magic.windowOf(ymd(new Date()), { start: '00:00', end: '23:59' }), /over/);
+  else assert.ok(magic.windowOf(ymd(new Date()), { start: '00:00', end: '23:59' }).from >= Date.now(), 'nothing is planned in the past');
   await assert.rejects(() => magic.planDay('   ', ymd(day(1))), /Describe what/);
   await assert.rejects(() => magic.planDay('Something', ymd(new Date()), { start: '00:00', end: '00:01' }), /over|after it starts/);
 });

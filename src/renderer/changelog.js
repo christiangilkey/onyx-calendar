@@ -2,8 +2,17 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
-  "version": "1.156.0",
+  "version": "1.156.1",
   "date": "2026-12-07",
+  "title": "The phone keeps the coming six weeks (1.156.0, built again)",
+  "items": [
+   "1.156.0 didn't build: a library Onyx uses to read calendar links (node-ical 0.20.1) was taken off npm. Onyx now uses its newer version (0.21.0). Nothing else changes from 1.156.0.",
+   "From 1.156.0: with the PC off or out of reach, the phone showed only the days you had already opened while it could reach the PC; a day you hadn't opened yet came up empty. Now each time the phone reaches the PC it saves everything from a week back to six weeks ahead, and an entry deleted on the PC goes from the phone's copy too."
+  ]
+ },
+ {
+  "version": "1.156.0",
+  "date": "2026-12-06",
   "title": "The phone keeps the coming six weeks, not only the days you opened",
   "items": [
    "Fixed: with the PC off or out of reach, the phone showed only the days you had already opened while it could reach the PC. A day you hadn't opened yet (a new week, tomorrow) came up empty, even with entries on your calendar. Now, each time the phone reaches the PC, it quietly saves everything from a week back to six weeks ahead, so those days show your entries with the PC off.",

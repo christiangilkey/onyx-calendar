@@ -2,6 +2,15 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.158.1 · Phone fixes: the Next pill's day, the quote, the chimes toast
+
+_2026-12-08_
+
+- The Next pill names the day: "9:00 AM Mon, Dec 14", not "tomorrow" for anything after today.
+- Days away read as days: "6d 14h", not "158h 11m".
+- The quote at the top no longer shows half of a third line under its two.
+- Tapping the chimes bell twice shows one toast (the latest), not "on" and "off" together.
+
 ## 1.158.0 · The warrior's quest: a prize for everything you get done, and a world it feeds
 
 _2026-12-07_

@@ -1902,6 +1902,7 @@
   function shortCount(ms) {
     const t = Math.max(0, Math.round(ms / 1000));
     const hh = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60;
+    if (hh >= 48) return `${Math.floor(hh / 24)}d ${hh % 24}h`; // days away: 6d 14h, not 158h 11m
     return hh ? `${hh}h ${pad(mm)}m` : `${mm}:${pad(ss)}`;
   }
 
@@ -1963,7 +1964,7 @@
         tools: h('div', { class: 'next-tools' }),
         sound: h('button', { class: 'next-sound', onclick: () => {
           try { localStorage.setItem('onyx.next-sound', nextSoundOn() ? '0' : '1'); } catch { /* this visit only */ }
-          toast(nextSoundOn() ? 'Chimes on: 5 minutes before, and as it starts' : 'Chimes off');
+          toast(nextSoundOn() ? 'Chimes on: 5 minutes before, and as it starts' : 'Chimes off', '', null, 'chimes');
           if (nextSoundOn()) warnTone();
           tickNext();
         } }),
@@ -2001,7 +2002,8 @@
     // began (the last thing ending, or the current one starting); with nothing earlier, over the last hour.
     const showNext = (q, big) => {
       const left = next.s - now;
-      const day = !sameDay(new Date(next.s), new Date()) ? ' tomorrow' : '';
+      const nd = new Date(next.s);
+      const day = sameDay(nd, new Date()) ? '' : sameDay(nd, addDays(new Date(), 1)) ? ' tomorrow' : ` ${fmtDay(nd)}`;
       const leaveAt = next.e.leaveBy ? next.s : null;
       const toGo = (leaveAt ?? next.s) - now;
       tone = toGo <= 10 * 60000 ? 'urgent' : toGo <= 30 * 60000 ? 'near' : 'calm';
@@ -2777,7 +2779,7 @@
 
   /** `action` ({ label, run }) adds a button to the toast, like Undo. */
   let toldOffline = 0;
-  function toast(message, kind = '', action) {
+  function toast(message, kind = '', action, key = '') {
     // The phone with its PC out of reach: the title bar says so already. Something tapped that needs the PC
     // gets a short, calm word (not an error), and not again and again.
     if (onyx.offlineText && message === onyx.offlineText) {
@@ -2795,9 +2797,12 @@
       same._timer = setTimeout(() => away(same), ms);
       return;
     }
+    // A toast with a key takes the place of the last one with it (on, then off: only "off" stays).
+    if (key) for (const t of $('#toasts').children) if (t.dataset.key === key && !t.classList.contains('going')) away(t);
     const el = h('div', { class: `toast ${kind}${action ? ' has-action' : ''}`, role: 'status', onclick: (e) => { if (!e.target.closest('.toast-action')) away(el); } },
       h('span', { class: 'toast-text' }, message),
       action && h('button', { class: 'toast-action', onclick: () => { away(el); action.run(); } }, action.label));
+    if (key) el.dataset.key = key;
     $('#toasts').append(el);
     el._timer = setTimeout(() => away(el), ms);
   }

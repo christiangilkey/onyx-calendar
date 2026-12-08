@@ -866,8 +866,8 @@
   const Q = () => window.OnyxQuest;
   const questRun = {
     q: null, sprint: null, raf: 0, last: 0, city: null, dpr: 1,
-    shown: Math.max(0, Number(localStorage.getItem('onyx.quest.shown')) || 0),
     small: localStorage.getItem('onyx.quest.small') === '1',
+    big: localStorage.getItem('onyx.quest.big') === '1',
   };
   const QSEEN = 'onyx.quest.seen';
   const tierOf = (i) => Q()?.TIERS[Math.max(0, Math.min(9, i ?? 0))];
@@ -923,6 +923,21 @@
   }
   const isBoss = (t) => !!questRun.q?.bosses?.[t.id];
 
+  /** Something chosen in the city (a buy, a weapon, where to work): kept on the PC (or this phone's engine). */
+  async function questAct(req, done) {
+    if (!onyx.questAct) return null;
+    try {
+      const res = await onyx.questAct(req);
+      if (res === true) { toast('Saved: it happens when your PC is in reach.'); return null; }
+      if (res?.quest) setQuest(res.quest);
+      done?.(res);
+      return res;
+    } catch (err) {
+      toast(err?.message || 'That did not work.', 'warn');
+      return null;
+    }
+  }
+
   async function loadQuest() {
     if (!onyx.quest || !Q()) return;
     try { setQuest(await onyx.quest()); } catch { /* the strip keeps what it had */ }
@@ -943,15 +958,38 @@
     root.hidden = false;
     document.body.classList.add('has-quest');
     root.classList.toggle('small', questRun.small);
-    const canvas = h('canvas', { class: 'q-world', title: 'Your hero: level, gear and prizes', onclick: () => openWarrior() });
+    root.classList.toggle('big', questRun.big);
+    const canvas = h('canvas', { class: 'q-world', title: 'Click a place to send your hero there, or a shop to go in' });
+    const pointAt = (e) => { const r = canvas.getBoundingClientRect(); return questRun.city?.hitAt((e.clientX - r.left) * questRun.dpr, (e.clientY - r.top) * questRun.dpr); };
+    canvas.addEventListener('click', (e) => {
+      const hit = pointAt(e);
+      if (hit?.kind === 'place') placeCard(hit.i);
+      else if (hit?.kind === 'shop') { questRun.city.visit(hit.key); shopCard(hit.key); }
+      else if (hit?.kind === 'inside') shopCard(hit.shop);
+      else closeQuestCard();
+    });
+    canvas.addEventListener('mousemove', (e) => {
+      const hit = pointAt(e);
+      canvas.style.cursor = hit && hit.kind !== 'lot' ? 'pointer' : 'default';
+      canvas.title = hit ? (hit.kind === 'place' ? `${hit.lot}: ${hit.name}. Click to send your hero` : hit.kind === 'shop' ? `${hit.name}. Click to go in` : hit.name || '') : 'Click a place to send your hero there, or a shop to go in';
+    });
     root.replaceChildren(
       canvas,
       h('div', { class: 'q-top' },
         h('button', { class: 'q-lv', title: 'Your hero: level, gear and prizes', onclick: () => openWarrior() },
           h('b', { class: 'q-level' }), h('span', { class: 'q-xp' }, h('i'))),
-        h('div', { class: 'q-floor' })),
+        h('div', { class: 'q-floor' }),
+        h('button', { class: 'q-res', title: 'Cash and energy. Every win brings energy; each job costs one.', onclick: () => openWarrior() },
+          h('b', { class: 'q-cash' }), h('span', { class: 'q-energy' }))),
       h('div', { class: 'q-bottom' },
         h('div', { class: 'q-golden', hidden: true }),
+        h('button', { class: 'icon-btn q-big', title: 'Bigger / smaller', onclick: () => {
+          questRun.big = !questRun.big;
+          localStorage.setItem('onyx.quest.big', questRun.big ? '1' : '0');
+          root.classList.toggle('big', questRun.big);
+          closeQuestCard();
+          requestAnimationFrame(sizeQuest);
+        } }, icon('monitor')),
         h('button', { class: 'q-sprint', title: 'A 15 or 20 minute sprint: see it through for a prize. Sprints back to back raise the luck.', onclick: (e) => sprintMenu(e.currentTarget) }, icon('clock'), h('span', null, 'Sprint')),
         h('button', { class: 'icon-btn q-small', title: 'Hide the city / show it', onclick: () => {
           questRun.small = !questRun.small;
@@ -963,7 +1001,11 @@
     questRun.city = window.OnyxCity.create(canvas, {
       Q: Q(),
       dpr: () => questRun.dpr,
-      store: { get: () => questRun.shown, set: (n) => { questRun.shown = n; localStorage.setItem('onyx.quest.shown', String(n)); } },
+      store: {
+        get: () => { try { return JSON.parse(localStorage.getItem('onyx.quest.city') || 'null'); } catch { return null; } },
+        set: (v) => { try { localStorage.setItem('onyx.quest.city', JSON.stringify(v)); } catch { /* full */ } },
+      },
+      onShop: (key) => shopCard(key),
     });
     canvas.city = questRun.city; // for a look from the console
     if (questRun.q) questRun.city.set(questRun.q);
@@ -989,8 +1031,12 @@
     if (!root || !q || !$('.q-level', root)) return;
     $('.q-level', root).textContent = `Lv ${q.level}`;
     $('.q-xp i', root).style.width = `${Math.round((q.into / q.need) * 100)}%`;
-    $('.q-lv', root).title = `Your hero · ATK ${q.atk} · DEF ${q.def} · HP ${q.hp}${q.forge ? ` · upgrades +${q.forge}` : ''}`;
+    $('.q-lv', root).title = `Your hero · ATK ${q.atk} · DEF ${q.def} · HP ${q.hp} · ${q.weapon?.name || 'Bare knuckles'}`;
+    $('.q-cash', root).textContent = `$${(q.cash ?? q.gold ?? 0).toLocaleString()}`;
+    $('.q-energy', root).textContent = `⚡ ${q.energy ?? 0}`;
+    $('.q-energy', root).classList.toggle('out', !q.energy);
     paintQuestWhere();
+    if (questCard.el?.isConnected) questCard.paint?.();
     const g = $('.q-golden', root);
     g.hidden = !(q.goldenUntil > Date.now());
     const s = $('.q-sprint', root);
@@ -1000,6 +1046,109 @@
   function paintQuestWhere() {
     const el = $('#quest .q-floor');
     if (el && questRun.city) el.textContent = questRun.city.status();
+  }
+
+  // ---- the city's cards (1.160.0): a place (who is there, can the hero win, send it) and a shop's counter
+  const questCard = { el: null, paint: null, shop: null };
+  const STYLE_NAME = { blunt: 'Blunt', blade: 'Blade', gun: 'Gun' };
+  function closeQuestCard() {
+    const was = questCard.shop;
+    questCard.el?.remove();
+    questCard.el = null; questCard.paint = null; questCard.shop = null;
+    if (was) questRun.city?.leaveShop();
+  }
+  /** A card by the panel: above it when there is room, else over its right side. */
+  function showQuestCard(card) {
+    questCard.el?.remove();
+    const panel = $('#quest');
+    const r = panel.getBoundingClientRect();
+    card.classList.add('q-card');
+    document.body.append(card);
+    const w = Math.min(360, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+    Object.assign(card.style, { width: `${w}px`, left: `${left}px` });
+    if (r.top > 300 || !questRun.big) Object.assign(card.style, { bottom: `${window.innerHeight - r.top + 8}px`, maxHeight: `${Math.max(180, r.top - 16)}px` });
+    else Object.assign(card.style, { left: `${Math.max(8, r.right - w - 8)}px`, top: `${r.top + 44}px`, maxHeight: `${r.height - 56}px` });
+    questCard.el = card;
+    setTimeout(() => document.addEventListener('pointerdown', function away(e) {
+      if (!questCard.el || questCard.el !== card) { document.removeEventListener('pointerdown', away); return; }
+      if (card.contains(e.target) || $('#quest')?.contains(e.target) || e.target.closest?.('.toast')) return;
+      document.removeEventListener('pointerdown', away);
+      closeQuestCard();
+    }), 0);
+  }
+  const money = (n) => `$${Math.round(n || 0).toLocaleString()}`;
+  function placeCard(i) {
+    const card = h('div', { class: 'q-place' });
+    const paint = () => {
+      const q = questRun.q, Qx = Q(), p = q?.places?.[i];
+      if (!p) return;
+      const n = p.next, here = q.place === i, chosen = q.go === i;
+      const foe = (Qx.FOE_NAMES || {})[n.kind] || n.kind;
+      const prev = q.places[i - 1];
+      card.replaceChildren(...[
+        h('button', { class: 'icon-btn close', onclick: () => closeQuestCard() }, icon('x')),
+        h('h4', null, p.name, h('small', null, ` · ${OnyxCity.PLACES[i].lot}`)),
+        !p.open ? h('p', { class: 'q-note' }, `Locked. It opens once the boss of ${prev?.name || 'the place before'} is down.`) : [
+          h('p', { class: 'q-line' }, `${p.cleared} jobs done here. Next: ${n.boss ? 'the boss' : `job ${n.n}, ${foe.toLowerCase()}s`}, pays ${money(n.pay)}.`),
+          h('div', { class: 'q-chips' },
+            h('span', { class: 'q-chip' }, `Weak to: ${STYLE_NAME[n.weak]}`),
+            h('span', { class: `q-chip ${p.match ? 'good' : ''}` }, `You carry: ${q.weapon?.name || 'Bare knuckles'}${p.match ? ' ✓' : ''}`),
+            h('span', { class: 'q-chip' }, `Their HP ${n.hp} · ATK ${n.atk}`)),
+          h('p', { class: `q-odds ${p.canWin ? 'good' : 'bad'}` }, p.canWin
+            ? `Your hero can take this job. ${q.energy ? `${q.energy} energy: that many jobs.` : 'No energy left: finish a task to send them in.'}`
+            : `Too tough yet: ${p.match ? '' : `a ${STYLE_NAME[n.weak].toLowerCase()} weapon hits it a third harder, or `}+${p.shortBy}% power.`),
+          h('div', { class: 'q-actions' },
+            here && chosen ? h('span', { class: 'q-here' }, 'Your hero works here')
+              : h('button', { class: 'btn primary', onclick: () => questAct({ act: 'go', place: i }, () => toast(`Heading to ${p.name}`)) }, here ? 'Stay here' : 'Send the hero'),
+            q.go !== 'auto' && h('button', { class: 'btn ghost', title: 'The hero picks the furthest place it can win at', onclick: () => questAct({ act: 'go', place: 'auto' }, () => toast('Your hero picks where to go')) }, 'Let them choose')),
+        ]].flat());
+    };
+    paint();
+    showQuestCard(card);
+    questCard.paint = paint;
+  }
+  function barTips(q) {
+    const Qx = Q(), tips = [];
+    for (const p of q.places.filter((x) => x.open)) {
+      const foes = [...new Set(Qx.PLACES[p.i].foes)].map((k) => `${(Qx.FOE_NAMES[k] || k).toLowerCase()}s fold to a ${STYLE_NAME[Qx.WEAK[k]].toLowerCase()}`);
+      tips.push(`${p.name}: ${foes.join(', ')}.`);
+    }
+    tips.push('Every boss in this town is scared of a gun.');
+    const next = q.places.find((p) => !p.open);
+    if (next) tips.push(`${next.name} opens once the boss before it goes down.`);
+    if ((q.cash || 0) > 300) tips.push(`You're carrying ${money(q.cash)}. That's no good in your pocket: Ace, Mo and Kenji all take cash.`);
+    if (!q.energy) tips.push('You look beat. Go get something done and come back.');
+    return tips;
+  }
+  function shopCard(key) {
+    const Qx = Q(), S2 = window.OnyxCity?.SHOPS?.[key];
+    if (!Qx || !S2) return;
+    if (questCard.shop === key && questCard.el?.isConnected) { questCard.paint?.(); return; }
+    const card = h('div', { class: 'q-shop' });
+    const paint = () => {
+      const q = questRun.q;
+      if (!q) return;
+      const items = q.shops?.[key] || [];
+      card.replaceChildren(
+        h('button', { class: 'icon-btn close', onclick: () => closeQuestCard() }, icon('x')),
+        h('h4', null, S2.name),
+        h('p', { class: 'q-clerk' }, h('b', null, `${S2.clerk}: `), `“${S2.line}”`),
+        h('p', { class: 'q-wallet' }, `You have ${money(q.cash)} · ⚡ ${q.energy} energy`),
+        key === 'bar'
+          ? h('ul', { class: 'q-tips' }, barTips(q).map((t) => h('li', null, t)))
+          : h('div', { class: 'q-items' }, items.map((it) => h('div', { class: `q-item ${it.owned ? 'owned' : ''}` },
+            h('div', null, h('b', null, it.name), h('small', null, it.what + (it.count ? ` · ${it.count} so far` : ''))),
+            it.owned
+              ? (q.equip === it.key || (!q.equip && q.weapon?.key === it.key)
+                ? h('span', { class: 'q-here' }, 'Carrying')
+                : h('button', { class: 'btn', onclick: () => questAct({ act: 'equip', item: it.key }) }, 'Carry'))
+              : h('button', { class: 'btn primary', disabled: !it.can, title: it.can ? '' : 'Not enough cash yet', onclick: () => questAct({ act: 'buy', item: it.key }, () => { chime('work'); toast(`${it.name}: yours`); }) }, money(it.price))))));
+    };
+    paint();
+    showQuestCard(card);
+    questCard.paint = paint;
+    questCard.shop = key;
   }
 
   // ---- sprints: 15 or 20 minutes; stopping early wins nothing
@@ -1218,12 +1367,19 @@
       h('button', { class: 'icon-btn close', onclick: () => closeSettings() }, icon('x')),
       h('h3', { class: 'magic-h' }, icon('shield'), `Your hero · Level ${q.level}`),
       h('div', { class: 'wq-bar' }, h('i', { css: { width: `${Math.round((q.into / q.need) * 100)}%` } })),
-      h('p', { class: 'hint' }, `${q.into} / ${q.need} XP to level ${q.level + 1} · ${q.wins} wins · $${q.gold}, upgraded +${q.forge} ($${q.forgeIn} of $${q.forgeNext} to the next)`),
+      h('p', { class: 'hint' }, `${q.into} / ${q.need} XP to level ${q.level + 1} · ${q.wins} wins · ${money(q.cash)} cash · ⚡ ${q.energy} of ${q.maxEnergy} energy`),
       h('div', { class: 'wq-stats' },
-        ...[['ATK', q.atk], ['DEF', q.def], ['HP', q.hp], ['Jobs', q.floor]].map(([k, v]) => h('div', null, h('small', null, k), h('b', null, v)))),
+        ...[['ATK', q.atk], ['DEF', q.def], ['HP', q.hp], ['Jobs', q.jobs]].map(([k, v]) => h('div', null, h('small', null, k), h('b', null, v)))),
       h('p', { class: 'wq-next' }, q.shortBy
-        ? `${q.next.boss ? `The boss of ${q.next.realm}` : `Job ${((q.next.floor - 1) % 10) + 1} in ${q.next.realm}`} is too tough yet: your hero needs ${q.shortBy}% more power. Every prize helps.`
-        : `Working through ${q.next.realm}.`),
+        ? `${q.next.boss ? `The boss of ${q.next.realm}` : `Job ${q.next.n} at ${q.next.realm}`} is too tough yet: ${q.places[q.place]?.match ? '' : `a ${STYLE_NAME[q.next.weak].toLowerCase()} weapon hits it a third harder, or `}your hero needs ${q.shortBy}% more power.`
+        : `Working ${q.next.realm}${q.go === 'auto' ? ' (picked by the hero)' : ''}: next, ${q.next.boss ? 'the boss' : `job ${q.next.n}`}.`),
+      h('h4', null, 'Places'),
+      h('div', { class: 'wq-places' }, q.places.map((p) => h('button', { class: `wq-place ${p.open ? '' : 'locked'} ${q.place === p.i ? 'here' : ''}`, disabled: !p.open, onclick: () => { closeSettings(); placeCard(p.i); } },
+        h('b', null, p.name), h('small', null, p.open ? `${p.cleared} jobs · weak to ${STYLE_NAME[p.next.weak].toLowerCase()}${p.canWin ? '' : ' · too tough'}` : 'Locked')))),
+      h('h4', null, 'Weapons'),
+      h('div', { class: 'wq-weapons' }, (q.owned || ['fists']).map((k) => Qx.WEAPON[k]).filter(Boolean).map((wp) => h('button', { class: `wq-weapon ${q.weapon?.key === wp.key ? 'here' : ''}`, onclick: () => questAct({ act: 'equip', item: wp.key }, () => openWarrior()) },
+        h('b', null, wp.name), h('small', null, `+${wp.atk} ATK · ${STYLE_NAME[wp.style]}${q.weapon?.key === wp.key ? ' · carrying' : ''}`)))),
+      (q.owned || []).length < 3 && h('p', { class: 'hint' }, "Ace Guns, Mo's Pawn and Kenji's Dojo sell weapons. Click a shop in the city to go in."),
       h('h4', null, 'Gear'),
       h('div', { class: 'wq-gear' }, Qx.SLOTS.map((slot) => {
         const it = q.gear[slot];
@@ -1240,7 +1396,9 @@
         h('li', null, `Boss tasks (put off ${Qx.BOSS_MOVES} times or more, shown in gold) pay Legendary or better.`),
         h('li', null, `An Epic at least every 50 rolls (${q.pity.epic} to go), a Legendary every 300 (${q.pity.legendary} to go).`),
         h('li', null, `Fair play: a task ticked within two minutes of being made wins nothing; after ${Qx.FULL_A_DAY} prizes a day the luck drops, after ${Qx.ROLLS_A_DAY} it rests.`),
-        h('li', null, 'Prizes bring XP (levels), gear and cash; the cash from every job cleared buys upgrades. The hero works through the city by itself, ten jobs to a place: the warehouses, the sewers, the mob lairs, the docks, the subway, the penthouses. You make it stronger.')),
+        h('li', null, 'Every prize brings energy: one job, and one more for every two tiers. The hero spends it on jobs where you send it (click a place in the city), and stops at the first it cannot win.'),
+        h('li', null, 'Each kind of bad guy has a weakness: blunt, blade or gun. The right weapon hits a third harder. Jobs pay cash; spend it at the gun shop, the pawn shop, the dojo, the gym (lessons), the tailor (Kevlar) and the diner (coffee and pie: energy).'),
+        h('li', null, 'Beat the boss of a place (every tenth job) and the next one opens: the warehouses, the sewers, the mob lairs, the docks, the subway, the penthouses. Ask at the bar for tips.')),
       h('div', { class: 'wq-odds' }, Qx.TIERS.map((t, i) => h('span', { css: { '--tc': t.color }, title: `${t.name}: ${pct(odds[i])}` }, h('b', null, t.name), h('small', null, `${pct(odds[i])} · ${q.counts[i]}`)))));
     $('#modal').replaceChildren(h('div', { class: 'sheet warrior' }, pane));
     $('#modal').hidden = false;

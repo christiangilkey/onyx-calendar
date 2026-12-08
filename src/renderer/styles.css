@@ -4319,6 +4319,42 @@ body.moving-day-line, body.moving-day-line * { cursor: ns-resize !important; use
 #quest .q-sprint .ico { width: 14px; height: 14px; }
 #quest .q-sprint.on { background: var(--accent); color: #fff; }
 #quest .q-small { width: 26px; height: 26px; border-radius: 13px; background: rgba(0,0,0,.62); }
+/* 1.160.0: cash and energy, the bigger view, the city's cards (a place, a shop's counter). */
+#quest .q-top .q-floor { margin-right: auto; }
+#quest .q-res { display: flex; align-items: center; gap: 7px; padding: 3px 8px; border: 0; border-radius: 8px; background: rgba(0,0,0,.62); color: var(--text); font-size: 11px; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#quest .q-cash { color: #7dff9a; font-weight: 700; }
+#quest .q-energy { color: #ffd25a; font-weight: 600; }
+#quest .q-energy.out { color: var(--faint); }
+#quest .q-big { width: 26px; height: 26px; border-radius: 13px; background: rgba(0,0,0,.62); }
+#quest.big { width: min(768px, calc(100vw - 28px), calc((100vh - 28px) * 1.6)); }
+#quest.small .q-big, #quest.small .q-res .q-energy { display: none; }
+.q-card { position: fixed; z-index: 70; overflow: auto; padding: 12px 14px 14px; border-radius: 12px; background: #121013f2; border: 1px solid #5a4a30; box-shadow: 0 14px 40px rgba(0,0,0,.8); color: var(--text); font-size: 12.5px; display: flex; flex-direction: column; gap: 8px; }
+.q-card .close { position: absolute; top: 6px; right: 6px; }
+.q-card h4 { margin: 0; padding-right: 28px; font-family: Georgia, 'Times New Roman', serif; font-size: 16px; letter-spacing: .02em; color: #ffd080; }
+.q-card h4 small { font-family: inherit; font-size: 12px; color: var(--muted); }
+.q-card .q-line, .q-card .q-note, .q-card .q-wallet { margin: 0; color: var(--soft); }
+.q-card .q-clerk { margin: 0; font-family: Georgia, serif; font-style: italic; color: #e8dcc0; }
+.q-card .q-clerk b { font-style: normal; color: #ffd080; }
+.q-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.q-chip { padding: 2px 8px; border-radius: 10px; background: var(--raise); color: var(--soft); font-size: 11.5px; }
+.q-chip.good { background: color-mix(in srgb, #5fd38d 22%, transparent); color: #9ff0bd; }
+.q-odds { margin: 0; font-weight: 600; }
+.q-odds.good { color: #9ff0bd; }
+.q-odds.bad { color: #ffb36b; }
+.q-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.q-here { color: #9ff0bd; font-size: 12px; font-weight: 600; }
+.q-items { display: flex; flex-direction: column; gap: 6px; }
+.q-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 9px; border-radius: 9px; background: var(--raise); }
+.q-item div { display: flex; flex-direction: column; min-width: 0; }
+.q-item small { color: var(--muted); font-size: 11.5px; }
+.q-item .btn { flex-shrink: 0; min-width: 72px; font-variant-numeric: tabular-nums; }
+.q-item.owned b { color: #9ff0bd; }
+.q-tips { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; color: #e8dcc0; font-family: Georgia, serif; }
+.wq-places, .wq-weapons { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.wq-place, .wq-weapon { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--raise); color: var(--text); text-align: left; cursor: pointer; }
+.wq-place small, .wq-weapon small { color: var(--muted); font-size: 11px; }
+.wq-place.here, .wq-weapon.here { border-color: #ffd080; }
+.wq-place.locked { opacity: .5; cursor: default; }
 /* Hidden: a small bar with the level and Sprint. */
 #quest.small { width: auto; aspect-ratio: auto; height: 38px; display: flex; align-items: center; }
 #quest.small .q-world, #quest.small .q-floor { display: none; }
@@ -4329,6 +4365,7 @@ body.moving-day-line, body.moving-day-line * { cursor: ns-resize !important; use
 @media (max-width: 1100px) { #quest { width: 300px; } }
 body.mobile #quest { left: 8px; bottom: calc(10px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); width: min(232px, 58vw); border-radius: 12px; }
 body.mobile #quest.small { width: auto; }
+body.mobile #quest.big:not(.small) { width: min(calc(100vw - 16px), calc((100vh - 120px) * 1.6)); }
 body.mobile #quest .q-lv { padding: 3px 6px; min-width: 44px; }
 body.mobile #quest .q-lv b { font-size: 11px; }
 body.mobile #quest .q-floor { font-size: 10px; padding: 2px 6px; }
@@ -4339,6 +4376,9 @@ body.mobile #quest .q-small { width: 24px; height: 24px; }
 /* On a phone the panel takes the bottom-left corner: the undo bar and the toasts sit above it. */
 body.has-quest.mobile:not(:has(#quest.small)) .undo-bar { bottom: calc(22px + min(232px, 58vw) * 0.625 + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
 body.has-quest.mobile:not(:has(#quest.small)) #toasts { bottom: calc(84px + min(232px, 58vw) * 0.625); }
+body.has-quest.mobile:has(#quest.big:not(.small)) .undo-bar { bottom: calc(22px + (100vw - 16px) * 0.625 + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+body.has-quest.mobile:has(#quest.big:not(.small)) #fab { bottom: calc(18px + (100vw - 16px) * 0.625 + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); }
+body.has-quest.mobile:has(#quest.big:not(.small)) #toasts { bottom: calc(84px + (100vw - 16px) * 0.625); }
 @media (max-width: 760px) { body.has-quest:not(.mobile):not(:has(#quest.small)) .undo-bar { bottom: calc(26px + 300px * 0.625); } }
 .q-menu { position: fixed; z-index: 70; display: flex; flex-direction: column; gap: 6px; width: 220px; padding: 12px; border-radius: 12px; background: #141417; border: 1px solid var(--line-2); box-shadow: 0 14px 40px rgba(0,0,0,.8); }
 .q-menu p { color: var(--soft); font-size: 12px; margin-bottom: 4px; }

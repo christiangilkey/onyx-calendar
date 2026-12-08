@@ -29,7 +29,7 @@ const SECTIONS = {
   // a browser or phone whose own Google sign-in runs out still shows what any device last read.
   keptEvents: MAP, keptTasks: MAP,
   cravings: MAP, // the craving breaker's log (cravings.js, 1.153.0)
-  questWins: MAP, questMoves: MAP, // the warrior's quest (quest.js, 1.158.0)
+  questWins: MAP, questMoves: MAP, questActs: MAP, // the hero's city (quest.js, 1.158.0; choices since 1.160.0)
 };
 // Files and folders pinned from one PC's disk mean nothing on another.
 const shared = (section, item) => section !== 'pins' || item.source !== 'local';

@@ -9,9 +9,10 @@
 // task ticked a minute after it was made pays nothing, and a sprint stopped early pays nothing: the prizes
 // follow the work, not the clicking.
 //
-// What is won is kept as a list of wins (each with the tier and item it rolled). Everything else, the
-// warrior's level, gear, gold, forge and how deep into the dungeon it has fought, is worked out from that
-// list, so a PC and a phone that each add wins agree once they have both seen them.
+// What is won is kept as a list of wins (each with the tier and item it rolled), and since 1.160.0 a list of
+// what the player chose (a weapon bought, a place to work). Everything else, the hero's level, gear, cash,
+// energy and how far it has got in each place, is replayed from those two lists, so a PC and a phone that
+// each add to them agree once they have both seen them.
 (function () {
   const TIERS = [
     { key: 'common', name: 'Common', odds: 0, color: '#b9b9c2' },
@@ -179,7 +180,7 @@
     return win;
   }
 
-  // ---- The warrior and the dungeon ----
+  // ---- The hero, the city's underworld, its shops ----
 
   const levelCost = (lv) => 30 + 8 * lv;
   function levelOf(xp) {
@@ -187,60 +188,64 @@
     while (left >= levelCost(lv) && lv < 999) { left -= levelCost(lv); lv++; }
     return { level: lv, into: left, need: levelCost(lv) };
   }
-  const forgeCost = (k) => Math.round(25 * Math.pow(1.4, k));
-  function forgeOf(gold) {
-    let k = 0, spent = 0;
-    while (k < 200 && spent + forgeCost(k) <= gold) { spent += forgeCost(k); k++; }
-    return { forge: k, spent, next: forgeCost(k) };
-  }
 
-  /** The warrior's numbers from its level, gear and forge. */
-  function warrior(level, gear, forge) {
+  /** The hero's own numbers from its level and gear (and its training), before a weapon. */
+  function warrior(level, gear, train = {}) {
     const g = (slot) => gear[slot]?.power || 0;
-    const boost = 1 + 0.05 * forge;
+    const gym = train.gym || 0, tailor = train.tailor || 0;
     return {
-      atk: Math.round((6 + 2 * (level - 1) + g('weapon') + 0.5 * g('charm')) * boost),
-      def: Math.round((3 + (level - 1) + g('armor') + 0.6 * g('helm') + 0.4 * g('boots')) * boost),
-      hp: Math.round((60 + 8 * (level - 1) + 2 * g('charm') + g('armor') + g('boots')) * boost),
+      atk: Math.round(6 + 2 * (level - 1) + g('weapon') + 0.5 * g('charm') + 2 * gym),
+      def: Math.round(3 + (level - 1) + g('armor') + 0.6 * g('helm') + 0.4 * g('boots') + 2 * tailor),
+      hp: Math.round(60 + 8 * (level - 1) + 2 * g('charm') + g('armor') + g('boots') + 6 * gym),
     };
   }
 
-  // The city's underworld: ten jobs to a place, the tenth its boss, then on across town to the next.
+  // Since 1.160.0 the hero goes where it is sent. Six places, each a run of jobs that never ends (every tenth a
+  // boss); a place opens once the boss of the one before it is down. Each bad guy has a weakness: the right kind
+  // of weapon hits it a third harder, so where the hero goes and what it carries is the strategy.
+  const STYLES = { blunt: 'Blunt', blade: 'Blade', gun: 'Gun' };
+  const WEAK = { punk: 'blunt', thug: 'blunt', rat: 'blade', dog: 'blade', hitman: 'blade', enforcer: 'gun', boss: 'gun' };
+  const FOE_NAMES = { punk: 'Street punk', thug: 'Thug', rat: 'Sewer rat', dog: 'Attack dog', hitman: 'Hitman', enforcer: 'Enforcer', boss: 'Boss' };
+  const MATCH = 1.35;
+  const PLACES = [
+    { key: 'warehouses', name: 'Warehouses', foes: ['punk', 'thug'] },
+    { key: 'sewers', name: 'The Sewers', foes: ['rat', 'dog'] },
+    { key: 'lairs', name: 'Mob Lairs', foes: ['thug', 'enforcer'] },
+    { key: 'docks', name: 'The Docks', foes: ['dog', 'hitman'] },
+    { key: 'subway', name: 'Subway Tunnels', foes: ['punk', 'rat', 'enforcer'] },
+    { key: 'penthouse', name: 'Penthouse Row', foes: ['hitman', 'enforcer'] },
+  ];
   const MONSTERS = ['punk', 'rat', 'thug', 'dog', 'enforcer', 'hitman'];
-  const REALMS = ['Warehouses', 'The Sewers', 'Mob Lairs', 'The Docks', 'Subway Tunnels', 'Penthouse Row'];
-  /** The bad guy on a job (a floor): every tenth is a boss. */
-  function monster(floor) {
-    const boss = floor % 10 === 0;
+  const REALMS = PLACES.map((p) => p.name);
+
+  const foeNumbers = (f, boss) => {
     const m = boss ? 1.3 : 1;
     return {
-      floor, boss,
-      kind: boss ? 'boss' : MONSTERS[(floor * 7 + Math.floor(floor / 10)) % MONSTERS.length],
-      realm: REALMS[Math.floor((floor - 1) / 10) % REALMS.length],
-      hp: Math.round((20 + 7 * floor + 0.06 * floor * floor) * m),
-      atk: Math.round((4 + 1.3 * floor + 0.012 * floor * floor) * m),
-      def: Math.round((1 + 0.6 * floor) * m),
+      hp: Math.round((20 + 7 * f + 0.06 * f * f) * m),
+      atk: Math.round((4 + 1.3 * f + 0.012 * f * f) * m),
+      def: Math.round((1 + 0.6 * f) * m),
     };
+  };
+  /** Job `n` (from 1) at place `p`: who is there, how tough, and what it pays. */
+  function job(p, n) {
+    const place = PLACES[p];
+    const f = p * 10 + n, boss = n % 10 === 0;
+    const kind = boss ? 'boss' : place.foes[(n * 7 + p) % place.foes.length];
+    return { place: p, n, floor: f, boss, kind, weak: WEAK[kind], realm: place.name, ...foeNumbers(f, boss), pay: Math.round((3 + f) * (boss ? 5 : 1)) };
+  }
+  /** The old run of floors, one place after the other (kept for what was written against it). */
+  function monster(floor) {
+    const p = Math.floor((floor - 1) / 10) % PLACES.length;
+    return job(p, ((floor - 1) % 10) + 1);
   }
   const hit = (atk, def) => Math.max(1, (atk * atk) / (atk + def));
-  /** A fight, blow for blow, the warrior striking first. Whether it wins, how many blows it takes, the damage taken. */
+  /** A fight, blow for blow, the hero striking first. Whether it wins, how many blows it takes, the damage taken. */
   function fight(w, mon) {
     const toKill = Math.ceil(mon.hp / hit(w.atk, mon.def));
     const taken = (toKill - 1) * hit(mon.atk, w.def);
     return { wins: taken < w.hp, blows: toKill, taken: Math.round(taken), dealt: hit(w.atk, mon.def), hurt: hit(mon.atk, w.def) };
   }
-  /** How many floors in a row this warrior clears. */
-  function frontier(w) {
-    let f = 0;
-    while (f < 2000 && fight(w, monster(f + 1)).wins) f++;
-    return f;
-  }
-  /** The gold the floors up to `f` paid: a chest each, a boss's worth five. */
-  function floorGold(f) {
-    let g = 0;
-    for (let i = 1; i <= f; i++) g += Math.round((3 + i) * (i % 10 === 0 ? 5 : 1));
-    return g;
-  }
-  /** How much stronger (in %) the warrior must get, all round, to beat this monster: 0 when it already does. */
+  /** How much stronger (in %) the hero must get, all round, to win this fight: 0 when it already does. */
   function shortBy(w, mon) {
     if (fight(w, mon).wins) return 0;
     let lo = 1, hi = 2;
@@ -250,45 +255,170 @@
     return Math.max(1, Math.ceil((hi - 1) * 100));
   }
 
+  // What the shops sell. Weapons are kept once bought; lessons and linings stack, each dearer than the last;
+  // coffee and pie is energy for two more jobs, three a day.
+  const WEAPONS = [
+    { key: 'fists', name: 'Bare knuckles', style: 'blunt', atk: 0, price: 0, shop: null },
+    { key: 'switchblade', name: 'Switchblade', style: 'blade', atk: 5, price: 40, shop: 'pawn' },
+    { key: 'bat', name: 'Ash bat', style: 'blunt', atk: 7, price: 60, shop: 'pawn' },
+    { key: 'revolver', name: '.38 snub revolver', style: 'gun', atk: 12, price: 180, shop: 'guns' },
+    { key: 'pipe', name: 'Lead pipe', style: 'blunt', atk: 15, price: 260, shop: 'pawn' },
+    { key: 'katana', name: 'Katana', style: 'blade', atk: 19, price: 340, shop: 'dojo' },
+    { key: 'shotgun', name: 'Pump shotgun', style: 'gun', atk: 28, price: 700, shop: 'guns' },
+    { key: 'sledge', name: 'Sledgehammer', style: 'blunt', atk: 31, price: 780, shop: 'pawn' },
+    { key: 'nodachi', name: 'Folded-steel nodachi', style: 'blade', atk: 46, price: 1800, shop: 'dojo' },
+    { key: 'tommy', name: 'Tommy gun', style: 'gun', atk: 58, price: 2600, shop: 'guns' },
+    { key: 'magnum', name: '.44 Magnum', style: 'gun', atk: 90, price: 6000, shop: 'guns' },
+    { key: 'cursed', name: 'The cursed blade', style: 'blade', atk: 115, price: 9500, shop: 'dojo' },
+  ];
+  const WEAPON = Object.fromEntries(WEAPONS.map((w) => [w.key, w]));
+  const TRAINING = {
+    gym: { key: 'gym', name: 'Boxing lessons', what: '+2 ATK, +6 HP', base: 50, shop: 'gym' },
+    tailor: { key: 'tailor', name: 'Kevlar lining', what: '+2 DEF', base: 60, shop: 'tailor' },
+  };
+  const trainPrice = (key, k) => Math.round(TRAINING[key].base * Math.pow(1.35, k));
+  const COFFEE = { key: 'coffee', name: 'Coffee and pie', what: '+2 energy', shop: 'diner', perDay: 3 };
+  const coffeePrice = (level) => 15 + 3 * level;
+  const MAX_ENERGY = 15;
+  /** Energy a win brings: a job's worth, and one more for every two tiers. */
+  const energyOf = (w) => (w.tier == null ? 0 : 1 + Math.floor(w.tier / 2));
+
+  /** The weapon the hero carries against this foe: the one chosen, or (none chosen) the strongest it has. */
+  function armed(s) {
+    if (s.equip && s.owned.has(s.equip)) return WEAPON[s.equip];
+    return [...s.owned].map((k) => WEAPON[k]).filter(Boolean).reduce((a, b) => (b.atk > a.atk ? b : a), WEAPON.fists);
+  }
+  /** The hero's numbers against one foe: its own, its weapon, and a third more when the weapon is the foe's weakness. */
+  function against(s, foe) {
+    const own = warrior(s.level, s.gear, s.train), wep = armed(s);
+    const match = !!foe && wep.style === foe.weak;
+    return { atk: Math.round((own.atk + wep.atk) * (match ? MATCH : 1)), def: own.def, hp: own.hp, weapon: wep, match };
+  }
+  const opened = (s, p) => p === 0 || s.cleared[p - 1] >= 10;
+  /** Where the hero works: the place it was sent to, or (left to itself) the furthest open place it can win at. */
+  function workplace(s) {
+    if (Number.isInteger(s.go) && s.go >= 0 && s.go < PLACES.length && opened(s, s.go)) return s.go;
+    for (let p = PLACES.length - 1; p >= 0; p--) if (opened(s, p) && fight(against(s, job(p, s.cleared[p] + 1)), job(p, s.cleared[p] + 1)).wins) return p;
+    return 0;
+  }
+  /** The hero spends its energy on the jobs it can win where it works, and stops at the first it cannot. */
+  function work(s) {
+    while (s.energy > 0) {
+      const p = workplace(s), foe = job(p, s.cleared[p] + 1);
+      if (!fight(against(s, foe), foe).wins) break;
+      s.cleared[p]++; s.cash += foe.pay; s.energy--; s.jobs++;
+    }
+  }
+  /** One thing the player did (bought, chose a weapon, sent the hero somewhere), if it can be done now. */
+  function apply(s, a) {
+    if (a.act === 'go') {
+      if (a.place === 'auto') { s.go = 'auto'; return true; }
+      const p = Number(a.place);
+      if (!Number.isInteger(p) || p < 0 || p >= PLACES.length || !opened(s, p)) return false;
+      s.go = p; return true;
+    }
+    if (a.act === 'equip') {
+      if (a.item === 'auto') { s.equip = null; return true; }
+      if (!s.owned.has(a.item)) return false;
+      s.equip = a.item; return true;
+    }
+    if (a.act === 'buy') {
+      const wep = WEAPON[a.item];
+      if (wep && wep.shop) {
+        if (s.owned.has(wep.key) || s.cash < wep.price) return false;
+        s.cash -= wep.price; s.spent += wep.price; s.owned.add(wep.key); s.equip = wep.key; return true;
+      }
+      if (TRAINING[a.item]) {
+        const price = trainPrice(a.item, s.train[a.item] || 0);
+        if (s.cash < price) return false;
+        s.cash -= price; s.spent += price; s.train[a.item] = (s.train[a.item] || 0) + 1; return true;
+      }
+      if (a.item === 'coffee') {
+        const day = ymd(a.at), price = coffeePrice(s.level);
+        if ((s.coffee[day] || 0) >= COFFEE.perDay || s.cash < price || s.energy >= MAX_ENERGY) return false;
+        s.cash -= price; s.spent += price; s.coffee[day] = (s.coffee[day] || 0) + 1; s.energy = Math.min(MAX_ENERGY, s.energy + 2); return true;
+      }
+    }
+    return false;
+  }
+  const sortedActs = (acts) => Object.values(acts || {}).filter((a) => a && Number.isFinite(a.at) && a.act).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+
   /**
-   * Everything the window shows, worked out from the record: level, gear (the best piece per slot), gold and
-   * forge, the warrior's numbers, the deepest floor, what the next floor takes, today's prizes and the luck now.
+   * The whole story, replayed from the record: every win (XP, cash, gear, energy) and every choice, in the order
+   * they happened, the hero working after each. A PC and a phone with the same record tell the same story.
    */
-  function summary(wins, moves, now = Date.now()) {
+  function replay(wins, acts) {
+    const s = { xp: 0, level: 1, gear: {}, cash: 0, spent: 0, energy: 0, jobs: 0, cleared: PLACES.map(() => 0), owned: new Set(['fists']), equip: null, go: 'auto', train: {}, coffee: {}, done: 0 };
+    const ws = sorted(wins), as = sortedActs(acts);
+    let i = 0, j = 0;
+    while (i < ws.length || j < as.length) {
+      if (j >= as.length || (i < ws.length && ws[i].at <= as[j].at)) {
+        const w = ws[i++];
+        s.xp += w.xp || 0;
+        s.level = levelOf(s.xp).level;
+        s.cash += w.gold || 0;
+        const it = w.item && streetName(w.item, w.tier, w.id);
+        if (it && SLOTS.includes(it.slot) && (!s.gear[it.slot] || it.power > s.gear[it.slot].power)) s.gear[it.slot] = { ...it, tier: w.tier };
+        s.energy = Math.min(MAX_ENERGY, s.energy + energyOf(w));
+      } else if (apply(s, as[j++])) s.done++;
+      work(s);
+    }
+    return s;
+  }
+
+  /** Can this choice be made now? The act to keep, or { error }. */
+  function act(wins, acts, req, now = Date.now()) {
+    const kind = ['buy', 'equip', 'go'].includes(req?.act) ? req.act : null;
+    if (!kind) return { error: 'That is not something the hero can do.' };
+    const a = { id: `${kind}:${now.toString(36)}:${Math.random().toString(36).slice(2, 8)}`, at: now, act: kind };
+    if (kind === 'go') a.place = req.place === 'auto' ? 'auto' : Number(req.place);
+    else a.item = String(req.item || '').slice(0, 40);
+    const s = replay(wins, acts);
+    const why = kind === 'buy' && WEAPON[a.item]?.shop && s.owned.has(a.item) ? 'Already yours.' : null;
+    if (why || !apply(s, a)) return { error: why || (kind === 'buy' ? 'Not enough cash for that.' : kind === 'go' ? 'That place is not open yet.' : 'You do not have that.') };
+    return a;
+  }
+
+  /** What each shop has on its shelf now, with prices and whether it can be had. */
+  function shelves(s, now = Date.now()) {
+    const out = {};
+    const add = (shop, x) => (out[shop] ??= []).push(x);
+    for (const w of WEAPONS) if (w.shop) add(w.shop, { key: w.key, kind: 'weapon', name: w.name, style: w.style, what: `+${w.atk} ATK · ${STYLES[w.style]}`, price: w.price, owned: s.owned.has(w.key), can: !s.owned.has(w.key) && s.cash >= w.price });
+    for (const t of Object.values(TRAINING)) { const k = s.train[t.key] || 0, price = trainPrice(t.key, k); add(t.shop, { key: t.key, kind: 'training', name: t.name, what: t.what, price, count: k, can: s.cash >= price }); }
+    const left = COFFEE.perDay - (s.coffee[ymd(now)] || 0), price = coffeePrice(s.level);
+    add('diner', { key: 'coffee', kind: 'energy', name: COFFEE.name, what: `${COFFEE.what} · ${left} left today`, price, can: left > 0 && s.cash >= price && s.energy < MAX_ENERGY });
+    return out;
+  }
+
+  /**
+   * Everything the window shows, worked out from the record: level, gear, cash, energy, the weapons, every place
+   * (open or not, how far along, the next job and whether the hero can win it), the shops, today's prizes, the luck.
+   */
+  function summary(wins, moves, now = Date.now(), acts = {}) {
     const list = sorted(wins);
-    let xp = 0, winGold = 0;
-    const gear = {};
+    const s = replay(wins, acts);
+    const lv = levelOf(s.xp);
     const counts = new Array(TIERS.length).fill(0);
-    for (const w of list) {
-      xp += w.xp || 0;
-      winGold += w.gold || 0;
-      if (w.tier != null) counts[w.tier]++;
-      const it = w.item && streetName(w.item, w.tier, w.id);
-      if (it && SLOTS.includes(it.slot) && (!gear[it.slot] || it.power > gear[it.slot].power)) gear[it.slot] = { ...it, tier: w.tier };
-    }
-    const lv = levelOf(xp);
-    // The dungeon's chests go to the forge, the forge makes the warrior stronger, and a stronger warrior goes
-    // deeper: round until it settles.
-    let forge = forgeOf(winGold), w = warrior(lv.level, gear, forge.forge), deep = frontier(w);
-    for (let i = 0; i < 40; i++) {
-      const f2 = forgeOf(winGold + floorGold(deep));
-      if (f2.forge === forge.forge) { forge = f2; break; }
-      forge = f2; w = warrior(lv.level, gear, forge.forge); deep = frontier(w);
-    }
-    const gold = winGold + floorGold(deep);
-    const next = monster(deep + 1);
-    const s = standing(wins, now);
+    for (const w of list) if (w.tier != null) counts[w.tier]++;
+    const places = PLACES.map((p, i) => {
+      const next = job(i, s.cleared[i] + 1), me = against(s, next);
+      return { i, key: p.key, name: p.name, foes: p.foes, open: opened(s, i), cleared: s.cleared[i], next, canWin: fight(me, next).wins, shortBy: shortBy(me, next), match: me.match };
+    });
+    const at = workplace(s), here = places[at], me = against(s, here.next);
+    const st = standing(wins, now);
     const today = ymd(now);
     const todays = list.filter((x) => ymd(x.at) === today);
     return {
-      xp, level: lv.level, into: lv.into, need: lv.need,
-      gold, forge: forge.forge, forgeNext: forge.next, forgeIn: gold - forge.spent,
-      gear, atk: w.atk, def: w.def, hp: w.hp, floor: deep, next, shortBy: shortBy(w, next),
+      xp: s.xp, level: lv.level, into: lv.into, need: lv.need,
+      gold: s.cash, cash: s.cash, spent: s.spent, energy: s.energy, maxEnergy: MAX_ENERGY,
+      gear: s.gear, atk: me.atk, def: me.def, hp: me.hp, weapon: { ...me.weapon, match: me.match }, equip: s.equip, owned: [...s.owned], train: { ...s.train },
+      go: s.go, place: at, places, floor: s.jobs, jobs: s.jobs, next: here.next, shortBy: here.shortBy,
+      shops: shelves(s, now),
       wins: list.length, counts,
       today: todays.length, todayBest: todays.reduce((b, x) => (x.tier != null && x.tier > b ? x.tier : b), -1),
       recent: list.slice(-12).reverse().map((x) => (x.item ? { ...x, item: streetName(x.item, x.tier, x.id) } : x)),
-      goldenUntil: s.goldenUntil, chain: s.chain, rolledToday: s.rolledToday,
-      pity: { epic: Math.max(0, PITY_EPIC - s.sinceEpic), legendary: Math.max(0, PITY_LEGENDARY - s.sinceLegendary) },
+      goldenUntil: st.goldenUntil, chain: st.chain, rolledToday: st.rolledToday,
+      pity: { epic: Math.max(0, PITY_EPIC - st.sinceEpic), legendary: Math.max(0, PITY_LEGENDARY - st.sinceLegendary) },
       bosses: Object.fromEntries(Object.entries(moves || {}).filter(([, n]) => n >= BOSS_MOVES)),
     };
   }
@@ -304,7 +434,8 @@
 
   const api = {
     TIERS, KINDS, SLOTS, SLOT_NAMES, REALMS, MONSTERS, BOSS_MOVES, QUICK_MS, GOLDEN_MS, SPRINT_GAP, FULL_A_DAY, ROLLS_A_DAY,
-    chances, rollTier, makeItem, streetName, standing, chainLuck, decide, levelOf, forgeOf, warrior, monster, fight, frontier, floorGold, shortBy, summary, describe, ymd,
+    PLACES, WEAPONS, WEAPON, TRAINING, COFFEE, STYLES, WEAK, FOE_NAMES, MATCH, MAX_ENERGY,
+    chances, rollTier, makeItem, streetName, standing, chainLuck, decide, levelOf, warrior, job, monster, fight, shortBy, energyOf, replay, act, summary, describe, ymd,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.OnyxQuest = api;

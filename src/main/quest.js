@@ -4,6 +4,8 @@
 // store.data.questWins: win id -> { id, at, kind, title, tier, luck, xp, gold, item?, boss?, clock?, golden?,
 //   minutes?, chain?, why }. Synced: a PC and a phone each add theirs, and the same task ticked on both wins once.
 // store.data.questMoves: task id -> how many times it was put off to a later day. Synced.
+// store.data.questActs (1.160.0): act id -> { id, at, act: 'buy' | 'equip' | 'go', item?, place? }: what the player
+//   chose in the city. Synced, and replayed with the wins, so every device tells the same story.
 
 const store = require('./store');
 const Q = require('../renderer/quest');
@@ -12,9 +14,10 @@ const MAX = 20000;
 
 const wins = () => (store.data.questWins ??= {});
 const moves = () => (store.data.questMoves ??= {});
+const acts = () => (store.data.questActs ??= {});
 
 /** Everything the window shows. */
-const get = (now = Date.now()) => Q.summary(wins(), moves(), now);
+const get = (now = Date.now()) => Q.summary(wins(), moves(), now, acts());
 
 /** One win: rolled, kept, and handed back with what the warrior looks like after it. */
 function win(req = {}, now = Date.now()) {
@@ -40,4 +43,13 @@ function moved(id) {
   return moves()[key];
 }
 
-module.exports = { get, win, moved };
+/** Something the player chose in the city: a buy, a weapon to carry, a place to work. */
+function act(req = {}, now = Date.now()) {
+  const res = Q.act(wins(), acts(), req, now);
+  if (res.error) throw new Error(res.error);
+  acts()[res.id] = res;
+  store.save();
+  return { act: res, quest: get(now) };
+}
+
+module.exports = { get, win, moved, act };

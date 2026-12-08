@@ -2,9 +2,21 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
-## 1.159.0 · The city
+## 1.160.0 · A city to walk around
 
 _2026-12-08_
+
+- You choose where your hero works. Click a place in the city (the Warehouses, the Sewers, the Mob Lairs, the Docks, the Subway Tunnels, Penthouse Row) to see who's there, whether your hero can win, and to send them. "Let them choose" sends them to the hardest place they can win.
+- Finishing tasks now pays: every prize brings energy (rarer prizes bring more), and each job costs one. Jobs pay cash.
+- Shops you can walk into: Mo's Pawn & Loan and Ace Guns & Ammo (switchblades, bats, pipes, revolvers, shotguns, a tommy gun), Kenji's Dojo (katanas, a nodachi), the Corner Gym and Sal's Tailor for training, the Starlite Diner for coffee (+2 energy), and The Low Tide bar for tips. Click a shop and your hero walks in and stands at the counter while you buy.
+- Strategy: every enemy has a weakness. Punks and thugs fold to blunt weapons, rats, dogs and hitmen to blades, and enforcers and bosses to guns. The right weapon hits a third harder. Each place says what it's weak to and whether you're carrying the right thing.
+- Fights happen inside: a warehouse, the sewer, the club, the pier and more, with gun flashes, shells and blade slashes.
+- Make the city bigger with the screen button at its bottom right. Your cash and energy sit at its top.
+- Your hero's sheet now lists the places, your weapons and how it all works.
+
+## 1.159.0 · - The game is now a city in a panel at the bottom left. Your hero walks the streets between jobs and fights bad guys in the Warehouses, the Sewers, the Mob Lairs, the Docks, the Subway Tunnels and Penthouse Row. Every 10th job is a boss. The places get harder, and loot (Weapon, Jacket, Mask, Sneakers, Gadget) upgrades the hero bit by bit. The sky follows the real time of day. Hide the panel with its arrow. - Finishing a task in your calendar shows in the city: coins, supply drops, police lights, a beam, fireworks, gold rain. The better the prize, the bigger the show. - A new prize reveal like Tamkeen's: the prize tile climbs through the tiers, then flips. Epic and better take over the screen with rays, a flash and a shake. - A new, softer tick-off sound ("Ding"). Change it or turn it off under Tick-off sound. - Turn a task into a time block, or a block into a task: drag it to the far right of a day (to make a block) or the far left (to make a task), or use "Make it a block" / "Make it a task" in its menu. Undo works. - On the phone, the undo bar and toasts sit above the city panel.
+
+_2026-12-07_
 
 - Finishing a task in your calendar shows in the city: coins, supply drops, police lights, a beam, fireworks, gold rain. The better the prize, the bigger the show.
 - A new prize reveal like Tamkeen's: the prize tile climbs through the tiers, then flips. Epic and better take over the screen with rays, a flash and a shake.

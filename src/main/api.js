@@ -152,6 +152,7 @@ const handlers = {
   quest: () => require('./quest').get(),
   'quest:win': (req) => require('./quest').win(req),
   'quest:moved': (id) => require('./quest').moved(id),
+  'quest:act': (req) => require('./quest').act(req),
   'proof:get': (days) => { const p = require('./proof'); const s = p.summary(days || 14); return { ...s, line: p.line(s) }; },
   'blockTasks:tick': (id, taskId, done) => hub.tickBlockTask(id, taskId, done),
   'eventColor:set': (key, color) => hub.setEventColor(key, color),

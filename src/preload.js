@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld('onyx', {
   quest: () => call('quest'),
   questWin: (req) => call('quest:win', req),
   questMoved: (id) => call('quest:moved', id),
+  questAct: (req) => call('quest:act', req),
   aarSet: (day, fields) => call('aar:set', day, fields),
   aarRecent: (limit) => call('aar:recent', limit),
   proofGet: (days) => call('proof:get', days),

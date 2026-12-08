@@ -420,7 +420,7 @@
     'task:create', 'task:update', 'task:move', 'task:resize', 'task:delete', 'task:backburner', 'task:repeat', 'inbox:dismiss',
     'tags:set', 'memo:set', 'pomodoro:set', 'blockTasks:set', 'blockLinks:set', 'blockTasks:tick', 'eventColor:set', 'aware:set',
     'note:create', 'note:update', 'note:delete', 'board:save', 'board:delete', 'timeChunk:save', 'timeChunk:delete', 'goal:step', 'goal:update', 'pin:update', 'pin:remove', 'focus:log',
-    'blockList:save', 'blockList:delete', 'craving:log', 'quest:win', 'quest:moved',
+    'blockList:save', 'blockList:delete', 'craving:log', 'quest:win', 'quest:moved', 'quest:act',
   ]);
   let outbox = read(OUTBOX, []);
   const ids = read(IDS, {});
@@ -1123,6 +1123,7 @@
     quest: () => call('quest'),
     questWin: (req) => call('quest:win', req),
     questMoved: (id) => call('quest:moved', id),
+    questAct: (req) => call('quest:act', req),
     aarSet: (day, fields) => call('aar:set', day, fields),
     aarRecent: (limit) => call('aar:recent', limit),
     proofGet: (days) => call('proof:get', days),

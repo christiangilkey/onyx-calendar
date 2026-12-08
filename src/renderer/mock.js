@@ -57,7 +57,7 @@
   // The warrior's quest (quest.js): a week of wins already won, unless ?quest=new. ?quest=boss makes the first
   // task a boss task; ?quest=golden starts a golden hour.
   const questMode = new URLSearchParams(location.search).get('quest') || '';
-  const mockQuest = { wins: {}, moves: {} };
+  const mockQuest = { wins: {}, moves: {}, acts: {} };
   if (globalThis.OnyxQuest && questMode !== 'new') {
     let seed = 7;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -910,7 +910,7 @@
     aarGet: async (day) => mockAars[day] || null,
     cravings: async () => ({ beaten: mockCravings.filter((c) => c.outcome === 'passed').length, week: 3, slips: mockCravings.filter((c) => c.outcome === 'slip').length, lastSlip: null, days: 6, plan: mockCravings.findLast((c) => c.plan)?.plan || '', triggers: [] }),
     cravingLog: async (e) => { mockCravings.push({ ...e, at: Date.now() }); return onyx.cravings(); },
-    quest: async () => OnyxQuest.summary(mockQuest.wins, mockQuest.moves),
+    quest: async () => OnyxQuest.summary(mockQuest.wins, mockQuest.moves, Date.now(), mockQuest.acts),
     questWin: async (req) => {
       const res = OnyxQuest.decide(mockQuest.wins, mockQuest.moves, req);
       if (res.error) throw new Error(res.error);
@@ -920,6 +920,12 @@
       return { win: res, quest: await onyx.quest() };
     },
     questMoved: async (id) => (mockQuest.moves[id] = (mockQuest.moves[id] || 0) + 1),
+    questAct: async (req) => {
+      const res = OnyxQuest.act(mockQuest.wins, mockQuest.acts, req);
+      if (res.error) throw new Error(res.error);
+      mockQuest.acts[res.id] = res;
+      return { act: res, quest: await onyx.quest() };
+    },
     aarSet: async (day, f) => { const r = { ...mockAars[day], ...f, updated: Date.now() }; if (!['did', 'better', 'plan'].some((k) => String(r[k] || '').trim())) { delete mockAars[day]; return null; } mockAars[day] = r; return r; },
     aarRecent: async () => Object.entries(mockAars).map(([day, r]) => ({ day, ...r })),
     proofGet: async () => {

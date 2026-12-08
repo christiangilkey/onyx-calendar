@@ -23,6 +23,16 @@ test('ten tiers, rarest first; luck multiplies every rare chance and Common take
   assert.equal(Q.rollTier(1, 0.999, 4), 4, 'never below the floor');
 });
 
+test('gear won before the city gets a street name, the same each time; city gear keeps its own', () => {
+  const old = Q.streetName({ slot: 'armor', name: 'Heroic Plate of Embers', power: 20 }, 4, 'task:x');
+  assert.match(old.name, /^Elite (Jacket|Hoodie|Vest|Trench Coat) of /);
+  assert.equal(old.power, 20);
+  assert.deepEqual(Q.streetName({ slot: 'armor', name: 'Heroic Plate of Embers', power: 20 }, 4, 'task:x'), old);
+  const city = { slot: 'weapon', name: 'Chrome Bat of Neon', power: 9 };
+  assert.equal(Q.streetName(city, 3, 'a'), city);
+  for (let i = 0; i < 30; i++) { const it = Q.makeItem(5, Math.random); if (it) assert.equal(Q.streetName(it, 5, 'z'), it); }
+});
+
 test('a task wins once, however often it is ticked, on any device', () => {
   const wins = {};
   const w = add(wins, Q.decide(wins, {}, { kind: 'task', ref: 'g1/a', title: 'Call the bank' }, NOON, seq(0.9, 0.5, 0.5, 0.5)));
@@ -110,7 +120,8 @@ test('the warrior: prizes make it stronger, and a stronger warrior fights deeper
   assert.equal(Q.fight(s, Q.monster(s.floor)).wins, true);
   assert.equal(Q.fight(s, Q.monster(s.floor + 1)).wins, false);
   assert.equal(Q.monster(10).boss, true);
-  assert.equal(Q.monster(11).realm, 'Moss Caves');
+  assert.equal(Q.monster(11).realm, 'The Sewers');
+  assert.equal(Q.monster(1).realm, 'Warehouses');
 });
 
 test('the record: kept on the PC, shared with the phone, a boss beaten is a boss no longer', () => {

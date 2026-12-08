@@ -2,9 +2,19 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
-## 1.158.1 · Phone fixes: the Next pill's day, the quote, the chimes toast
+## 1.159.0 · The city
 
 _2026-12-08_
+
+- Finishing a task in your calendar shows in the city: coins, supply drops, police lights, a beam, fireworks, gold rain. The better the prize, the bigger the show.
+- A new prize reveal like Tamkeen's: the prize tile climbs through the tiers, then flips. Epic and better take over the screen with rays, a flash and a shake.
+- A new, softer tick-off sound ("Ding"). Change it or turn it off under Tick-off sound.
+- Turn a task into a time block, or a block into a task: drag it to the far right of a day (to make a block) or the far left (to make a task), or use "Make it a block" / "Make it a task" in its menu. Undo works.
+- On the phone, the undo bar and toasts sit above the city panel.
+
+## 1.158.1 · Phone fixes: - The Next pill names the day: "9:00 AM Mon, Dec 14", not "tomorrow" for anything after today. - Days away read as days: "6d 14h", not "158h 11m". - The quote at the top no longer shows half of a third line under its two. - Tapping the chimes bell twice shows one toast (the latest), not "on" and "off" together.
+
+_2026-12-07_
 
 - The Next pill names the day: "9:00 AM Mon, Dec 14", not "tomorrow" for anything after today.
 - Days away read as days: "6d 14h", not "158h 11m".

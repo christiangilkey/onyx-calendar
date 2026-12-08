@@ -1,5 +1,5 @@
-// The warrior's quest (1.158.0): a prize for every real win, and the small world at the bottom of the screen
-// that the prizes feed. Pure logic, shared by the PC (src/main/quest.js keeps the record), the phone's engine,
+// The hero's city (1.158.0, the city since 1.159.0): a prize for every real win, and the small city in the
+// corner of the screen that the prizes feed. Pure logic, shared by the PC (src/main/quest.js keeps the record), the phone's engine,
 // the preview (mock.js) and the window (app.js draws it).
 //
 // A win is something done: a task ticked, a block finished, a sprint run to the end, the evening review, a
@@ -40,16 +40,24 @@
   const ITEM_CHANCE = [0.2, 0.45, 1, 1, 1, 1, 1, 1, 1, 1];
   const ITEM_POWER = [2, 4, 7, 11, 17, 26, 40, 60, 90, 135];
   const SLOTS = ['weapon', 'armor', 'helm', 'boots', 'charm'];
-  const SLOT_NAMES = { weapon: 'Weapon', armor: 'Armour', helm: 'Helm', boots: 'Boots', charm: 'Charm' };
+  // The slots keep their old keys (the record has them); the hero wears street gear.
+  const SLOT_NAMES = { weapon: 'Weapon', armor: 'Jacket', helm: 'Mask', boots: 'Sneakers', charm: 'Gadget' };
   const NOUNS = {
-    weapon: ['Blade', 'Axe', 'Spear', 'Hammer', 'Sabre'],
-    armor: ['Mail', 'Plate', 'Cuirass', 'Hauberk'],
-    helm: ['Helm', 'Crown', 'Visor'],
-    boots: ['Boots', 'Greaves', 'Treads'],
-    charm: ['Amulet', 'Talisman', 'Ring', 'Sigil'],
+    weapon: ['Bat', 'Pipe', 'Crowbar', 'Knuckles', 'Baton'],
+    armor: ['Jacket', 'Hoodie', 'Vest', 'Trench Coat'],
+    helm: ['Mask', 'Cap', 'Visor'],
+    boots: ['Sneakers', 'Boots', 'Kicks'],
+    charm: ['Grapple', 'Scanner', 'Radio', 'Smartwatch'],
   };
-  const ADJ = ['Worn', 'Sturdy', 'Fine', 'Gleaming', 'Heroic', 'Mythic', 'Ancient', 'Celestial', 'Cosmic', 'Eternal'];
-  const OF = ['of Dawn', 'of Embers', 'of the Deep', 'of Resolve', 'of Focus', 'of the First Step', 'of Iron Will', 'of the Long Road'];
+  const ADJ = ['Scuffed', 'Street', 'Custom', 'Chrome', 'Elite', 'Mythic', 'Ancient', 'Celestial', 'Cosmic', 'Eternal'];
+  const OF = ['of the Night Shift', 'of Neon', 'of the Long Block', 'of Resolve', 'of Focus', 'of the First Step', 'of Iron Will', 'of the Last Train'];
+  const hash = (str) => { let x = 2166136261; for (const c of String(str)) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
+  /** Gear won before the city (a "Heroic Plate of Embers") gets a street name, the same one everywhere. */
+  function streetName(item, tier, seed) {
+    if (!item || !NOUNS[item.slot] || NOUNS[item.slot].some((n) => item.name.includes(n)) && ADJ.some((a) => item.name.startsWith(a))) return item;
+    const k = hash(seed), t = Math.max(0, Math.min(9, tier || 0));
+    return { ...item, name: `${ADJ[t]} ${NOUNS[item.slot][k % NOUNS[item.slot].length]}${t >= 2 ? ` ${OF[(k >>> 4) % OF.length]}` : ''}` };
+  }
 
   const ymd = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const pick = (list, r) => list[Math.min(list.length - 1, Math.floor(r * list.length))];
@@ -197,9 +205,10 @@
     };
   }
 
-  const MONSTERS = ['slime', 'bat', 'skeleton', 'spider', 'golem', 'wraith'];
-  const REALMS = ['The Crypt', 'Moss Caves', 'Ember Halls', 'Frost Deep', 'The Void', 'Gilded Vault'];
-  /** The monster guarding a floor: every tenth floor is a boss. */
+  // The city's underworld: ten jobs to a place, the tenth its boss, then on across town to the next.
+  const MONSTERS = ['punk', 'rat', 'thug', 'dog', 'enforcer', 'hitman'];
+  const REALMS = ['Warehouses', 'The Sewers', 'Mob Lairs', 'The Docks', 'Subway Tunnels', 'Penthouse Row'];
+  /** The bad guy on a job (a floor): every tenth is a boss. */
   function monster(floor) {
     const boss = floor % 10 === 0;
     const m = boss ? 1.3 : 1;
@@ -254,7 +263,7 @@
       xp += w.xp || 0;
       winGold += w.gold || 0;
       if (w.tier != null) counts[w.tier]++;
-      const it = w.item;
+      const it = w.item && streetName(w.item, w.tier, w.id);
       if (it && SLOTS.includes(it.slot) && (!gear[it.slot] || it.power > gear[it.slot].power)) gear[it.slot] = { ...it, tier: w.tier };
     }
     const lv = levelOf(xp);
@@ -277,7 +286,7 @@
       gear, atk: w.atk, def: w.def, hp: w.hp, floor: deep, next, shortBy: shortBy(w, next),
       wins: list.length, counts,
       today: todays.length, todayBest: todays.reduce((b, x) => (x.tier != null && x.tier > b ? x.tier : b), -1),
-      recent: list.slice(-12).reverse(),
+      recent: list.slice(-12).reverse().map((x) => (x.item ? { ...x, item: streetName(x.item, x.tier, x.id) } : x)),
       goldenUntil: s.goldenUntil, chain: s.chain, rolledToday: s.rolledToday,
       pity: { epic: Math.max(0, PITY_EPIC - s.sinceEpic), legendary: Math.max(0, PITY_LEGENDARY - s.sinceLegendary) },
       bosses: Object.fromEntries(Object.entries(moves || {}).filter(([, n]) => n >= BOSS_MOVES)),
@@ -295,7 +304,7 @@
 
   const api = {
     TIERS, KINDS, SLOTS, SLOT_NAMES, REALMS, MONSTERS, BOSS_MOVES, QUICK_MS, GOLDEN_MS, SPRINT_GAP, FULL_A_DAY, ROLLS_A_DAY,
-    chances, rollTier, makeItem, standing, chainLuck, decide, levelOf, forgeOf, warrior, monster, fight, frontier, floorGold, shortBy, summary, describe, ymd,
+    chances, rollTier, makeItem, streetName, standing, chainLuck, decide, levelOf, forgeOf, warrior, monster, fight, frontier, floorGold, shortBy, summary, describe, ymd,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.OnyxQuest = api;

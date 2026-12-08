@@ -30,7 +30,7 @@ test('the box picks only blocks that can move and that show (not those under "+N
 });
 
 test('dragging a picked block moves them all, a repeat once, with one Undo', () => {
-  assert.match(app, /eventDrop: \(info\) => \(carriedWith\(info\.event\.id\) \? moveMany\(info\) : onMove\(info\)\)/);
+  assert.match(app, /eventDrop: \(info\) => \(convertDrop\(info\) \? null : carriedWith\(info\.event\.id\) \? moveMany\(info\) : onMove\(info\)\)/);
   const s = body('moveMany');
   assert.match(s, /const days = Math\.round\(\(fromYmd\(ymd\(e\.start\)\) - fromYmd\(ymd\(old\.start\)\)\) \/ 86400000\);/, 'by whole days, so a change of clocks does not shift the time');
   assert.match(s, /const ms = e\.allDay \|\| old\.allDay \? 0 : e\.start - addDays\(old\.start, days\);/, 'and the same change of time');

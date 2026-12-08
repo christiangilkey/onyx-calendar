@@ -64,7 +64,7 @@ test('names are 30 characters at most where they are typed', () => {
 });
 
 test('the tick-off sound is quiet and can be changed or switched off', () => {
-  assert.match(app, /const DONE_SOUNDS = \[\['soft', 'Soft'\], \['click', 'Click'\], \['off', 'Off'\]\];/);
+  assert.match(app, /const DONE_SOUNDS = \[\['soft', 'Ding'\], \['click', 'Click'\], \['off', 'Off'\]\];/);
   assert.match(app, /function doneSound\(kind = S\.settings\?\.doneSound \|\| 'soft'\)/);
   const body = app.slice(app.indexOf('function doneSound('), app.indexOf('function burstAt('));
   assert.ok(!body.includes('createBuffer'), 'no noise burst');

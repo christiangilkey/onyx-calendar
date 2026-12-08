@@ -861,11 +861,11 @@
     el.classList.add('in');
   }
 
-  // ---- The warrior's quest (1.158.0, quest.js): a prize for every real win, and the world at the bottom
-  // of the screen where a warrior, made stronger by the prizes, fights down through a dungeon.
+  // ---- The hero's city (1.158.0; the city since 1.159.0; quest.js, city.js): a prize for every real win, and a
+  // small city in the bottom-left corner where a hero, made stronger by the prizes, clears its underworld.
   const Q = () => window.OnyxQuest;
   const questRun = {
-    q: null, sprint: null, raf: 0, last: 0, scene: null, ctx: null, dpr: 1,
+    q: null, sprint: null, raf: 0, last: 0, city: null, dpr: 1,
     shown: Math.max(0, Number(localStorage.getItem('onyx.quest.shown')) || 0),
     small: localStorage.getItem('onyx.quest.small') === '1',
   };
@@ -931,65 +931,75 @@
     if (!q || !Number.isFinite(q.level)) return;
     const bossesBefore = JSON.stringify(questRun.q?.bosses || {});
     questRun.q = q;
+    questRun.city?.set(q);
     paintQuestHud();
-    sceneTarget();
     if (JSON.stringify(q.bosses || {}) !== bossesBefore) renderTasks();
   }
 
-  // ---- the strip
+  // ---- the panel: the city in the bottom-left corner (city.js), with its level, where the hero is, and Sprint
   function buildQuest() {
     const root = $('#quest');
-    if (!root || !Q()) return;
+    if (!root || !Q() || !window.OnyxCity) return;
     root.hidden = false;
     document.body.classList.add('has-quest');
     root.classList.toggle('small', questRun.small);
-    const canvas = h('canvas', { class: 'q-world', onclick: () => openWarrior() });
+    const canvas = h('canvas', { class: 'q-world', title: 'Your hero: level, gear and prizes', onclick: () => openWarrior() });
     root.replaceChildren(
       canvas,
-      h('div', { class: 'q-hud' },
-        h('button', { class: 'q-lv', title: 'Your warrior: level, gear and prizes', onclick: () => openWarrior() },
+      h('div', { class: 'q-top' },
+        h('button', { class: 'q-lv', title: 'Your hero: level, gear and prizes', onclick: () => openWarrior() },
           h('b', { class: 'q-level' }), h('span', { class: 'q-xp' }, h('i'))),
-        h('div', { class: 'q-stats' }),
-        h('div', { class: 'q-floor' }),
+        h('div', { class: 'q-floor' })),
+      h('div', { class: 'q-bottom' },
         h('div', { class: 'q-golden', hidden: true }),
         h('button', { class: 'q-sprint', title: 'A 15 or 20 minute sprint: see it through for a prize. Sprints back to back raise the luck.', onclick: (e) => sprintMenu(e.currentTarget) }, icon('clock'), h('span', null, 'Sprint')),
-        h('button', { class: 'icon-btn q-small', title: 'Smaller / bigger', onclick: () => {
+        h('button', { class: 'icon-btn q-small', title: 'Hide the city / show it', onclick: () => {
           questRun.small = !questRun.small;
           localStorage.setItem('onyx.quest.small', questRun.small ? '1' : '0');
           root.classList.toggle('small', questRun.small);
           sizeQuest();
+          questLoop();
         } }, icon('down'))));
-    questRun.ctx = canvas.getContext('2d');
+    questRun.city = window.OnyxCity.create(canvas, {
+      Q: Q(),
+      dpr: () => questRun.dpr,
+      store: { get: () => questRun.shown, set: (n) => { questRun.shown = n; localStorage.setItem('onyx.quest.shown', String(n)); } },
+    });
+    canvas.city = questRun.city; // for a look from the console
+    if (questRun.q) questRun.city.set(questRun.q);
+    questRun.city.sprint(!!questRun.sprint);
     sizeQuest();
-    window.addEventListener('resize', sizeQuest);
+    new ResizeObserver(sizeQuest).observe(canvas);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) questLoop(); });
     paintQuestHud();
     questLoop();
   }
   function sizeQuest() {
     const canvas = $('#quest .q-world');
-    if (!canvas) return;
+    if (!canvas || questRun.small) return;
     const r = canvas.getBoundingClientRect();
+    if (!r.width) return;
     questRun.dpr = window.devicePixelRatio || 1;
     canvas.width = Math.max(1, Math.round(r.width * questRun.dpr));
     canvas.height = Math.max(1, Math.round(r.height * questRun.dpr));
-    questRun.W = r.width / 2; questRun.H = r.height / 2; // the world is drawn in 2 x 2 pixels
-    drawWorld(0);
+    questRun.city?.draw();
   }
   function paintQuestHud() {
     const q = questRun.q, root = $('#quest');
-    if (!root || !q) return;
+    if (!root || !q || !$('.q-level', root)) return;
     $('.q-level', root).textContent = `Lv ${q.level}`;
     $('.q-xp i', root).style.width = `${Math.round((q.into / q.need) * 100)}%`;
-    $('.q-stats', root).textContent = `ATK ${q.atk} · DEF ${q.def} · HP ${q.hp}${q.forge ? ` · Forge +${q.forge}` : ''}`;
-    const next = q.next;
-    $('.q-floor', root).textContent = `Floor ${q.floor} · ${next.realm}${q.shortBy ? ` · ${next.boss ? 'Boss' : 'Floor ' + next.floor} needs +${q.shortBy}%` : ''}`;
-    $('.q-floor', root).title = q.shortBy ? `Floor ${next.floor} (${next.kind}) is too strong yet. Finish tasks and blocks: every prize makes your warrior stronger.` : '';
+    $('.q-lv', root).title = `Your hero · ATK ${q.atk} · DEF ${q.def} · HP ${q.hp}${q.forge ? ` · upgrades +${q.forge}` : ''}`;
+    paintQuestWhere();
     const g = $('.q-golden', root);
     g.hidden = !(q.goldenUntil > Date.now());
     const s = $('.q-sprint', root);
     s.classList.toggle('on', !!questRun.sprint);
     if (!questRun.sprint) s.lastChild.textContent = q.chain ? `Sprint · ${q.chain} in a row` : 'Sprint';
+  }
+  function paintQuestWhere() {
+    const el = $('#quest .q-floor');
+    if (el && questRun.city) el.textContent = questRun.city.status();
   }
 
   // ---- sprints: 15 or 20 minutes; stopping early wins nothing
@@ -1011,12 +1021,14 @@
     const current = (nextRun?.items || []).find((x) => +new Date(x.start) <= now && now < +new Date(x.end));
     questRun.sprint = { minutes, startedAt: now, endAt: now + minutes * 60000, title: current?.title || '' };
     localStorage.setItem('onyx.quest.sprint', JSON.stringify(questRun.sprint));
+    questRun.city?.sprint(true);
     chime('work');
     tickSprint();
     paintQuestHud();
   }
   function stopSprint() {
     questRun.sprint = null;
+    questRun.city?.sprint(false);
     localStorage.removeItem('onyx.quest.sprint');
     paintQuestHud();
   }
@@ -1043,86 +1055,160 @@
     if (sp && sp.endAt > Date.now() - 6 * 3600000) questRun.sprint = sp; // one that ended while Onyx was closed still pays
   } catch { /* none */ }
 
-  // ---- the reveal: the tile climbs tier by tier, one rising note each; Epic and up take the screen
-  const PENTA = [392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319];
-  function questNote(i, last) {
+  // ---- the reveal (1.159.0, as Tamkeen's loot): a tile climbs the tiers one rising note at a time, then flips to
+  // show the prize. Common to Rare stay a chip by what was done; Epic and up break out into a show of their own
+  // (dark behind, the tile doubled and trembling, a flash, light rays from Legendary, the screen shakes from
+  // Mythic). Every sound is made here, none from a file. The city plays its own part as the tile lands.
+  const NOTE = [392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319];
+  function qTone(freq, at, len, type = 'triangle', vol = 0.06) {
     try {
       const ctx = chime.ctx || (chime.ctx = new AudioContext());
       ctx.resume?.();
-      const freqs = last && i >= 3 ? [PENTA[i], PENTA[i] * 1.25, PENTA[i] * 1.5] : [PENTA[i]];
-      for (const f of freqs) {
-        const o = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime;
-        o.type = 'triangle';
-        o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(last ? 0.12 : 0.08, t0 + 0.01);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + (last ? 0.9 : 0.22));
-        o.connect(g).connect(ctx.destination);
-        o.start(t0);
-        o.stop(t0 + 1);
-      }
-    } catch { /* silent: the colours still climb */ }
+      const t0 = ctx.currentTime + at;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+      o.connect(g).connect(ctx.destination);
+      o.start(t0);
+      o.stop(t0 + len);
+    } catch { /* no sound: the colours still climb */ }
   }
-  function questSound(tier) {
-    const file = tier >= 6 ? 'win-jackpot.flac' : tier >= 3 ? 'win-epic.flac' : 'win-common.flac';
-    try { const a = new Audio(`assets/sounds/${file}`); a.volume = tier >= 3 ? 0.5 : 0.3; a.play().catch(() => {}); } catch { /* silent */ }
+  const QSOUND = {
+    step: (i, big) => { qTone(NOTE[i], 0, big ? 0.22 : 0.07, big ? 'square' : 'triangle', big ? 0.035 : 0.04); if (big) qTone(NOTE[i] / 4, 0, 0.25, 'sine', 0.09); },
+    breakout: () => { qTone(70, 0, 0.5, 'sine', 0.16); qTone(140, 0, 0.3, 'sawtooth', 0.03); },
+    land: (tier, big) => {
+      if (!big) { for (let i = 0; i <= Math.min(tier, 2); i++) qTone(NOTE[tier] * [1, 1.25, 1.5][i], i * 0.06, 0.16, 'triangle', 0.05); return; }
+      const chord = [1, 1.25, 1.5, 2, 2.5, 3, 4];
+      const n = Math.min(chord.length, 3 + (tier - 3));
+      for (let i = 0; i < n; i++) qTone(NOTE[Math.min(tier, 6)] * chord[i], i * 0.075, 0.5 + tier * 0.05, i % 2 ? 'triangle' : 'square', 0.045);
+      qTone(55, 0, 0.7, 'sine', 0.18);
+      if (tier >= 4) for (let i = 0; i < 6 + tier; i++) qTone(1568 + ((i * 397) % 1200), 0.35 + i * 0.07, 0.12, 'sine', 0.025);
+    },
+  };
+  // How long each tier shows on the climb (Tamkeen's lootview.climb).
+  function qClimb(tier, big) {
+    const steps = [];
+    for (let i = 0; i < tier; i++) steps.push({ tier: i, ms: i <= 2 ? 110 + i * 35 + (big && i === 2 ? 150 : 0) : 420 + (i - 3) * 110, breakout: big && i === 2 });
+    if (big && tier <= 2 && steps.length) steps[steps.length - 1].breakout = true;
+    return steps;
+  }
+  const qHold = (tier) => (tier >= 5 ? 9000 : tier >= 4 ? 6000 : 3800);
+  // The prize's picture: a little pixel drawing of what was won (8 x 8), or cash.
+  const PRIZE_ART = {
+    weapon: ['......##', '.....##.', '....##..', '...##...', '..##....', '.##.....', '#.#.....', '.#......'],
+    armor: ['.##..##.', '########', '########', '.######.', '.######.', '.######.', '.######.', '.######.'],
+    helm: ['..####..', '.######.', '########', '#.##.##.', '########', '.######.', '..####..', '........'],
+    boots: ['........', '..##....', '..##....', '..##....', '..#####.', '.#######', '########', '........'],
+    charm: ['..####..', '.#....#.', '#..##..#', '#.####.#', '#..##..#', '.#....#.', '..####..', '........'],
+    cash: ['...##...', '.######.', '##.##...', '.#####..', '...##.##', '.######.', '...##...', '........'],
+    none: ['..####..', '.##..##.', '.....##.', '....##..', '...##...', '........', '...##...', '........'],
+  };
+  function prizeArt(kind, color) {
+    const rows = PRIZE_ART[kind] || PRIZE_ART.cash;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 8 8');
+    svg.setAttribute('shape-rendering', 'crispEdges');
+    rows.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c !== '#') return;
+      const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', 1); r.setAttribute('height', 1); r.setAttribute('fill', color);
+      svg.append(r);
+    }));
+    return svg;
+  }
+  function qBits(root, x, y, count, color, reach) {
+    if (reducedMotion()) return;
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.5, d = reach * (0.45 + Math.random() * 0.75), size = 5 + Math.round(Math.random() * 2) * 3;
+      const b = h('i', { class: 'qr-bit', css: { left: `${x}px`, top: `${y}px`, width: `${size}px`, height: `${size}px`, background: i % 4 === 3 ? '#ffffff' : color, '--dx': `${Math.cos(a) * d}px`, '--dy': `${Math.sin(a) * d}px`, animationDelay: `${Math.round(Math.random() * 90)}ms` } });
+      root.append(b);
+      setTimeout(() => b.remove(), 1250);
+    }
   }
   function revealWin(win, el) {
     const Qx = Q();
-    sceneLoot(win);
     if (win.tier == null) {
+      questRun.city?.win(win);
       toast(`${Qx.KINDS[win.kind]}: no prize this time (${(win.why || []).join(', ')})`);
       return;
     }
-    const big = win.tier >= 3;
-    const still = reducedMotion();
-    const tile = h('div', { class: 'qr-tile' }, h('b', null), h('small', null));
-    const setTier = (i) => {
-      const t = tierOf(i);
-      tile.style.setProperty('--tc', t.color);
-      tile.firstChild.textContent = t.name;
-      tile.className = `qr-tile t${i}`;
-    };
-    const detail = h('div', { class: 'qr-detail' },
-      win.item ? h('p', { class: 'qr-item' }, win.item.name, h('span', null, ` +${win.item.power} ${Qx.SLOT_NAMES[win.item.slot].toLowerCase()}`)) : h('p', { class: 'qr-item' }, `${win.gold} gold`),
-      h('p', { class: 'qr-xp' }, `+${win.xp} XP${win.item ? ` · +${win.gold} gold` : ''}`),
+    const tier = win.tier, big = tier >= 3, still = reducedMotion();
+    const why = (win.why || []).filter((w) => !/^boss task/.test(w));
+    const prize = win.item ? win.item.name : `$${win.gold}`;
+    const tile = h('div', { class: 'qr-tile' }, h('div', { class: 'qr-flip' },
+      h('div', { class: 'qr-face qr-back' }, prizeArt('none', '#ffffffcc')),
+      h('div', { class: 'qr-face qr-front' }, prizeArt(win.item ? win.item.slot : 'cash', '#ffffff'))));
+    const words = h('div', { class: 'qr-words' }, h('b', { class: 'qr-rank' }), h('span', null, prize), h('small', null, `+${win.xp} XP${win.item ? ` · +$${win.gold}` : ''}`));
+    const pill = h('div', { class: 'qr-pill' }, tile, words);
+    const bigText = h('div', { class: 'qr-big-text', hidden: true },
+      h('p', { class: 'qr-rank big' }), h('p', { class: 'qr-odds' }, `1 in ${Qx.TIERS[tier].odds.toLocaleString()}`),
+      h('p', { class: 'qr-what' }, win.title || Qx.KINDS[win.kind]),
+      h('p', { class: 'qr-prize' }, prize, win.item ? h('small', null, ` +${win.item.power} ${Qx.SLOT_NAMES[win.item.slot].toLowerCase()}`) : null),
+      h('p', { class: 'qr-xp' }, `+${win.xp} XP${win.item ? ` · +$${win.gold}` : ''}`),
       win.boss && h('p', { class: 'qr-why boss' }, 'Boss task beaten'),
-      (win.why || []).filter((w) => !/^boss task/.test(w)).length ? h('p', { class: 'qr-why' }, win.why.filter((w) => !/^boss task/.test(w)).join(' · ')) : null,
-      win.golden && h('p', { class: 'qr-why gold' }, 'Golden hour! Luck x3 for 10 minutes'));
-    detail.hidden = true;
-    let box;
-    if (big) {
-      box = h('div', { class: 'qr-big', onclick: () => box.remove() }, h('div', { class: 'qr-card' }, h('p', { class: 'qr-what' }, win.title || Qx.KINDS[win.kind]), tile, detail));
-      document.body.append(box);
-      setTimeout(() => box.remove(), 9000);
-    } else {
-      box = h('div', { class: 'qr-chip', onclick: () => box.remove() }, tile, detail);
-      $('#toasts').append(box);
-      setTimeout(() => { box.classList.add('going'); setTimeout(() => box.remove(), 300); }, 4200);
+      why.length ? h('p', { class: 'qr-why' }, why.join(' · ')) : null,
+      win.golden && h('p', { class: 'qr-why gold' }, 'Golden hour! Luck x3 for 10 minutes'),
+      h('p', { class: 'qr-hint' }, 'Tap to continue'));
+    const root = h('div', { class: `qr${big ? ' show' : ''}`, 'data-tier': '0' },
+      big && h('div', { class: 'qr-dark' }), big && h('div', { class: 'qr-rays' }), big && h('div', { class: 'qr-flash' }), pill, big && bigText);
+    // A chip sits by what was ticked (or above the city); the show takes the screen.
+    if (!big) {
+      const r = el?.isConnected ? el.getBoundingClientRect() : null;
+      const fx = r && r.width ? Math.min(window.innerWidth - 240, Math.max(8, r.right + 10)) : 16;
+      const fy = r && r.width ? Math.min(window.innerHeight - 70, Math.max(8, r.top + r.height / 2 - 30)) : null;
+      Object.assign(root.style, fy == null ? { left: `${fx}px`, bottom: `calc(${$('#quest')?.offsetHeight || 0}px + 28px)` } : { left: `${fx}px`, top: `${fy}px` });
     }
-    const land = () => {
-      setTier(win.tier);
-      tile.classList.add('landed');
-      detail.hidden = false;
-      questNote(win.tier, true);
-      questSound(win.tier);
-      if (el?.isConnected && !still) burstAt(el, tierOf(win.tier).color);
+    document.body.append(root);
+    const paint = (i) => {
+      const t = tierOf(i);
+      root.style.setProperty('--tier', t.color);
+      root.dataset.tier = String(i);
+      for (const r of root.querySelectorAll('.qr-rank')) r.textContent = t.name;
     };
-    if (still) { land(); return; }
-    let i = 0;
-    setTier(0);
-    questNote(0);
-    const step = () => {
-      if (i >= win.tier) { setTimeout(land, big ? 260 : 120); return; }
-      i++;
-      setTier(i);
-      questNote(i);
-      setTimeout(step, i < 3 ? 160 : 240 + i * 70);
-    };
-    setTimeout(step, 180);
+    let ended = false, landed = false, landedAt = 0, wake = null, hurried = false, cityDone = false;
+    const toCity = () => { if (!cityDone) { cityDone = true; questRun.city?.win(win); } };
+    const end = () => { if (ended) return; ended = true; root.remove(); toCity(); };
+    const beat = (ms) => new Promise((res) => { if (hurried || still) return res(); const id = setTimeout(() => { wake = null; res(); }, ms); wake = () => { clearTimeout(id); wake = null; res(); }; });
+    root.addEventListener('click', () => {
+      if (!landed) { hurried = true; wake?.(); return; }
+      if (performance.now() - landedAt > 450) { if (wake) wake(); else end(); }
+    });
+    const bump = () => { tile.classList.remove('bump'); void tile.offsetWidth; tile.classList.add('bump'); };
+    const breakOut = () => root.classList.add('big');
+    (async () => {
+      paint(0);
+      await beat(big ? 200 : 150);
+      for (const step of qClimb(tier, big)) {
+        if (ended) return;
+        paint(step.tier);
+        if (step.tier > 0) { bump(); if (!hurried && !still) QSOUND.step(step.tier, root.classList.contains('big')); }
+        await beat(step.ms);
+        if (step.breakout && !ended) { breakOut(); if (!hurried && !still) QSOUND.breakout(); await beat(400); }
+      }
+      if (ended) return;
+      if (big) breakOut();
+      paint(tier);
+      root.classList.add('open');
+      bigText.hidden = !big;
+      landed = true;
+      landedAt = performance.now();
+      QSOUND.land(tier, big);
+      if (!big) toCity(); // the city plays its part at once; after a show, as it closes
+      const tr = tile.getBoundingClientRect();
+      const count = big ? 26 + (tier - 3) * 10 : [0, 6, 12][tier] || 0;
+      qBits(document.body, tr.left + tr.width / 2, tr.top + tr.height / 2, count, tierOf(tier).color, big ? 170 + tier * 22 : 56);
+      if (big && tier >= 5 && !still) { root.classList.add('quake'); setTimeout(() => root.classList.remove('quake'), 520); }
+      hurried = false;
+      await new Promise((res) => { const id = setTimeout(() => { wake = null; res(); }, big ? qHold(tier) : 1500); wake = () => { clearTimeout(id); wake = null; res(); }; });
+      if (ended) return;
+      root.classList.add('out');
+      setTimeout(end, still ? 0 : 200);
+    })();
   }
 
-  // ---- the warrior's sheet: gear, numbers, odds and the last prizes
+  // ---- the hero's sheet: gear, numbers, odds and the last prizes
   function openWarrior() {
     const q = questRun.q, Qx = Q();
     if (!q || !Qx) return;
@@ -1130,14 +1216,14 @@
     const odds = Qx.chances(1);
     const pane = h('div', { class: 'pane warrior-pane' },
       h('button', { class: 'icon-btn close', onclick: () => closeSettings() }, icon('x')),
-      h('h3', { class: 'magic-h' }, icon('shield'), `Your warrior · Level ${q.level}`),
+      h('h3', { class: 'magic-h' }, icon('shield'), `Your hero · Level ${q.level}`),
       h('div', { class: 'wq-bar' }, h('i', { css: { width: `${Math.round((q.into / q.need) * 100)}%` } })),
-      h('p', { class: 'hint' }, `${q.into} / ${q.need} XP to level ${q.level + 1} · ${q.wins} wins · ${q.gold} gold, forged +${q.forge} (${q.forgeIn}/${q.forgeNext} to the next)`),
+      h('p', { class: 'hint' }, `${q.into} / ${q.need} XP to level ${q.level + 1} · ${q.wins} wins · $${q.gold}, upgraded +${q.forge} ($${q.forgeIn} of $${q.forgeNext} to the next)`),
       h('div', { class: 'wq-stats' },
-        ...[['ATK', q.atk], ['DEF', q.def], ['HP', q.hp], ['Floor', q.floor]].map(([k, v]) => h('div', null, h('small', null, k), h('b', null, v)))),
+        ...[['ATK', q.atk], ['DEF', q.def], ['HP', q.hp], ['Jobs', q.floor]].map(([k, v]) => h('div', null, h('small', null, k), h('b', null, v)))),
       h('p', { class: 'wq-next' }, q.shortBy
-        ? `Floor ${q.next.floor}${q.next.boss ? ', the boss of ' + q.next.realm : ''}, is too strong yet: your warrior needs ${q.shortBy}% more power. Every prize helps.`
-        : `Fighting on into ${q.next.realm}.`),
+        ? `${q.next.boss ? `The boss of ${q.next.realm}` : `Job ${((q.next.floor - 1) % 10) + 1} in ${q.next.realm}`} is too tough yet: your hero needs ${q.shortBy}% more power. Every prize helps.`
+        : `Working through ${q.next.realm}.`),
       h('h4', null, 'Gear'),
       h('div', { class: 'wq-gear' }, Qx.SLOTS.map((slot) => {
         const it = q.gear[slot];
@@ -1154,228 +1240,32 @@
         h('li', null, `Boss tasks (put off ${Qx.BOSS_MOVES} times or more, shown in gold) pay Legendary or better.`),
         h('li', null, `An Epic at least every 50 rolls (${q.pity.epic} to go), a Legendary every 300 (${q.pity.legendary} to go).`),
         h('li', null, `Fair play: a task ticked within two minutes of being made wins nothing; after ${Qx.FULL_A_DAY} prizes a day the luck drops, after ${Qx.ROLLS_A_DAY} it rests.`),
-        h('li', null, 'Prizes bring XP (levels), gear and gold. The dungeon\'s chests go to the forge. Your warrior fights on by itself; you make it stronger.')),
+        h('li', null, 'Prizes bring XP (levels), gear and cash; the cash from every job cleared buys upgrades. The hero works through the city by itself, ten jobs to a place: the warehouses, the sewers, the mob lairs, the docks, the subway, the penthouses. You make it stronger.')),
       h('div', { class: 'wq-odds' }, Qx.TIERS.map((t, i) => h('span', { css: { '--tc': t.color }, title: `${t.name}: ${pct(odds[i])}` }, h('b', null, t.name), h('small', null, `${pct(odds[i])} · ${q.counts[i]}`)))));
     $('#modal').replaceChildren(h('div', { class: 'sheet warrior' }, pane));
     $('#modal').hidden = false;
   }
 
-  // ---- the world: walk, fight, climb down; at the floor it cannot beat, rest by the fire and try again
-  const REALM_LOOK = [
-    { wall: '#1a1b24', brick: '#23253a', floor: '#2c2a33', fog: '#8b7cff' },  // The Crypt
-    { wall: '#121c16', brick: '#1b2a20', floor: '#25311f', fog: '#5fd38d' },  // Moss Caves
-    { wall: '#200f0d', brick: '#33160f', floor: '#3a1c12', fog: '#ff7a3d' },  // Ember Halls
-    { wall: '#0f1a24', brick: '#172838', floor: '#1d3140', fog: '#9fd8ff' },  // Frost Deep
-    { wall: '#120d1c', brick: '#1d1530', floor: '#231a38', fog: '#c47cff' },  // The Void
-    { wall: '#1d180c', brick: '#2e2611', floor: '#3a2f12', fog: '#ffd25a' },  // Gilded Vault
-  ];
-  const FLOOR_LEN = 150, FOE_AT = 105;
-  function newScene() {
-    const floor = Math.max(1, questRun.shown + 1);
-    return { floor, x: (floor - 1) * FLOOR_LEN + 10, mode: 'walk', t: 0, foeHp: 1, hp: 1, swing: 0, fx: [], cheer: 0, note: '' };
-  }
-  /** The record moved on: skip floors cleared long ago, so it never takes more than a few to catch up. */
-  function sceneTarget() {
-    const q = questRun.q;
-    if (!q) return;
-    if (!questRun.scene) questRun.scene = newScene();
-    const sc = questRun.scene;
-    if (q.floor - questRun.shown > 6) {
-      const from = questRun.shown + 1;
-      questRun.shown = q.floor - 5;
-      localStorage.setItem('onyx.quest.shown', String(questRun.shown));
-      questRun.scene = { ...newScene(), note: `Cleared floors ${from}–${questRun.shown}` };
-    } else if (sc.mode === 'rest' && sc.floor <= q.floor) {
-      sc.mode = 'walk'; // stronger now: back to the fight
-    }
-    if (questRun.shown > q.floor) { questRun.shown = q.floor; questRun.scene = newScene(); } // a smaller record (another device's view)
-  }
-  function sceneLoot(win) {
-    const sc = questRun.scene;
-    if (!sc) return;
-    sc.cheer = 1.2;
-    sc.fx.push({ kind: 'chest', x: sc.x + 14, y: -10, vy: 0, t: 0, color: win.tier == null ? '#7c7c87' : tierOf(win.tier).color });
-  }
+  // ---- the city's clock: about 24 frames a second while it shows (city.js does the rest)
   function questLoop() {
     cancelAnimationFrame(questRun.raf);
-    if (!questRun.ctx || document.hidden) return;
-    if (reducedMotion()) { drawWorld(0); return; }
-    // 20 frames a second is plenty for pixels this size, and spares the battery.
+    const city = questRun.city;
+    if (!city || document.hidden || questRun.small) return;
+    if (reducedMotion()) { city.step(0.05); city.draw(0); paintQuestWhere(); return; }
+    let shownAt = 0;
     const frame = (t) => {
-      if (document.hidden) return;
+      if (document.hidden || questRun.small) return;
       questRun.raf = requestAnimationFrame(frame);
-      if (questRun.last && t - questRun.last < 48) return;
+      if (questRun.last && t - questRun.last < 40) return;
       const dt = Math.min(0.15, (t - (questRun.last || t)) / 1000);
       questRun.last = t;
-      if (!questRun.small) { stepWorld(dt); drawWorld(t / 1000); }
+      city.step(dt);
+      city.draw();
+      if (t - shownAt > 500) { shownAt = t; paintQuestWhere(); }
     };
     questRun.last = 0;
     questRun.raf = requestAnimationFrame(frame);
   }
-  function stepWorld(dt) {
-    const q = questRun.q, sc = questRun.scene || (questRun.scene = newScene());
-    if (!q) return;
-    sc.t += dt;
-    sc.cheer = Math.max(0, sc.cheer - dt);
-    sc.swing = Math.max(0, sc.swing - dt * 3);
-    const base = (sc.floor - 1) * FLOOR_LEN;
-    const speed = questRun.sprint ? 26 : 16;
-    const foe = Q().monster(sc.floor);
-    const wins = sc.floor <= q.floor;
-    if (sc.mode === 'walk') {
-      if (sc.cheer > 0) return;
-      sc.x += speed * dt;
-      if (sc.x >= base + FOE_AT - 12 && sc.foeHp > 0) { sc.mode = 'fight'; sc.t = 0; sc.blows = 0; sc.hp = 1; sc.foeHp = 1; }
-      if (sc.x >= base + FLOOR_LEN) {
-        questRun.shown = sc.floor;
-        localStorage.setItem('onyx.quest.shown', String(sc.floor));
-        Object.assign(sc, { floor: sc.floor + 1, foeHp: 1, hp: 1, note: '' });
-      }
-    } else if (sc.mode === 'fight') {
-      const f = Q().fight(q, foe);
-      const blows = Math.min(6, Math.max(2, f.blows));
-      if (sc.t > 0.55) {
-        sc.t = 0;
-        sc.blows++;
-        sc.swing = 1;
-        sc.fx.push({ kind: 'num', x: base + FOE_AT, y: 6, t: 0, text: String(Math.round(f.dealt)), color: '#fff' });
-        if (wins) sc.foeHp = Math.max(0, 1 - sc.blows / blows);
-        else { sc.foeHp = Math.max(0.15, 1 - sc.blows / (blows * 2.5)); sc.hp = Math.max(0, 1 - sc.blows / 4); }
-        if (wins && sc.foeHp <= 0) {
-          for (let i = 0; i < 10; i++) sc.fx.push({ kind: 'spark', x: base + FOE_AT, y: 18, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 30, t: 0, color: REALM_LOOK[realmIndex(sc.floor)].fog });
-          sc.mode = 'walk';
-        } else if (!wins && sc.hp <= 0) {
-          sc.mode = 'rest'; sc.t = 0; sc.x = base + FOE_AT - 40;
-          sc.note = `${foe.boss ? 'Boss' : 'Floor ' + sc.floor}: +${q.shortBy}% power needed`;
-        }
-      }
-    } else if (sc.mode === 'rest') {
-      if (sc.t > 30) { sc.mode = 'walk'; sc.hp = 1; sc.foeHp = 1; sc.t = 0; }
-    }
-    for (const p of sc.fx) {
-      p.t += dt;
-      if (p.kind === 'spark') { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt; }
-      if (p.kind === 'num') p.y -= 10 * dt;
-      if (p.kind === 'chest') { p.vy += 120 * dt; p.y = Math.min((questRun.H || 30) - 9, p.y + p.vy * dt); p.x = Math.max(p.x, sc.x + 10); }
-    }
-    sc.fx = sc.fx.filter((p) => p.t < (p.kind === 'chest' ? 2.2 : p.kind === 'num' ? 0.8 : 0.9));
-  }
-  const realmIndex = (floor) => Math.floor((Math.max(1, floor) - 1) / 10) % REALM_LOOK.length;
-  function drawWorld(time) {
-    const ctx = questRun.ctx, q = questRun.q;
-    if (!ctx) return;
-    const W = questRun.W || 300, H = questRun.H || 30, dpr = questRun.dpr;
-    const sc = questRun.scene || (questRun.scene = newScene());
-    ctx.setTransform(2 * dpr, 0, 0, 2 * dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    const look = REALM_LOOK[realmIndex(sc.floor)];
-    const cam = Math.round(sc.x - W * 0.3);
-    const px = (x) => Math.round(x - cam);
-    const R = (x, y, w, hh, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, hh); };
-    const ground = H - 5;
-    // Walls: bricks scroll at half speed.
-    R(0, 0, W, H, look.wall);
-    const off = Math.round(cam * 0.5);
-    for (let row = 0; row * 5 < ground; row++) {
-      for (let bx = -((off + row * 6) % 12) - 12; bx < W; bx += 12) R(bx, row * 5, 11, 4, look.brick);
-    }
-    // Torches every 60 world pixels, flickering.
-    for (let tx = Math.floor(cam / 60) * 60; tx < cam + W + 60; tx += 60) {
-      const x = px(tx + 30);
-      R(x, 9, 1, 4, '#6b4a2a');
-      const flick = Math.sin(time * 13 + tx) > 0 ? '#ffb340' : '#ff7a3d';
-      R(x - 1 + (Math.sin(time * 7 + tx) > 0.3 ? 1 : 0), 6, 2, 3, flick);
-      ctx.globalAlpha = 0.08; R(x - 6, 3, 13, 12, '#ffb340'); ctx.globalAlpha = 1;
-    }
-    // The floor, with stairs down at the end of each level.
-    R(0, ground, W, H - ground, look.floor);
-    R(0, ground, W, 1, '#00000055');
-    const base = (sc.floor - 1) * FLOOR_LEN;
-    for (const f of [sc.floor - 1, sc.floor, sc.floor + 1]) {
-      const sx = px(f * FLOOR_LEN - 6);
-      if (sx < -20 || sx > W + 20) continue;
-      for (let i = 0; i < 4; i++) R(sx + i * 2, ground - 4 + i, 6 - i * 2 + 2, 1, '#00000088');
-    }
-    // The fire, while resting.
-    if (sc.mode === 'rest') {
-      const fx = px(sc.x - 8);
-      R(fx - 2, ground - 1, 6, 1, '#6b4a2a');
-      for (let i = 0; i < 3; i++) R(fx + i - 1 + (Math.sin(time * 9 + i) > 0 ? 1 : 0), ground - 3 - i, 2, 2, i ? '#ffb340' : '#ff5c3d');
-    }
-    // The monster of this floor (still there unless beaten).
-    if (sc.foeHp > 0 || sc.mode === 'fight') drawFoe(R, px(base + FOE_AT), ground, Q()?.monster(sc.floor), time, look, sc.mode === 'fight' && sc.swing > 0.6);
-    if (sc.mode === 'fight' || (sc.mode === 'rest' && sc.foeHp > 0)) {
-      R(px(base + FOE_AT) - 4, 2, 12, 2, '#00000099');
-      R(px(base + FOE_AT) - 4, 2, Math.round(12 * sc.foeHp), 2, '#ff5c6c');
-    }
-    // The warrior.
-    drawWarrior(R, px(sc.x), ground, q?.gear || {}, sc, time);
-    if (sc.mode === 'fight') { R(px(sc.x) - 5, 2, 9, 2, '#00000099'); R(px(sc.x) - 5, 2, Math.round(9 * sc.hp), 2, '#4fd18b'); }
-    // Effects: chests, sparks.
-    for (const p of sc.fx) {
-      if (p.kind === 'spark') { ctx.globalAlpha = Math.max(0, 1 - p.t / 0.9); R(px(p.x), p.y, 1, 1, p.color); ctx.globalAlpha = 1; }
-      if (p.kind === 'chest') {
-        const x = px(p.x), y = Math.round(p.y);
-        const open = p.t > 0.9;
-        R(x, y + 2, 7, 5, '#6b4a2a'); R(x, y + (open ? 0 : 2), 7, 2, p.color); R(x + 3, y + 4, 1, 1, '#ffd25a');
-        if (open) { ctx.globalAlpha = Math.max(0, 1 - (p.t - 0.9) / 1.3); R(x + 1, y - 6, 5, 6, p.color); ctx.globalAlpha = 1; }
-      }
-    }
-    // Golden hour: a warm wash and drifting motes.
-    if (q?.goldenUntil > Date.now()) {
-      ctx.globalAlpha = 0.1; R(0, 0, W, H, '#ffd25a'); ctx.globalAlpha = 1;
-      for (let i = 0; i < 12; i++) R((i * 53 + time * 9 * (1 + (i % 3))) % W, (i * 7 + Math.sin(time + i) * 3 + 30) % ground, 1, 1, '#fff2a8');
-    }
-    // Words: in screen pixels, over the world.
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.font = '600 10px "Segoe UI Variable", "Segoe UI", sans-serif';
-    ctx.textBaseline = 'top';
-    for (const p of sc.fx) if (p.kind === 'num') { ctx.globalAlpha = Math.max(0, 1 - p.t / 0.8); ctx.fillStyle = p.color; ctx.fillText(p.text, px(p.x) * 2 + 6, p.y * 2); ctx.globalAlpha = 1; }
-    const label = sc.note || (q ? `Floor ${sc.floor}${Q()?.monster(sc.floor).boss ? ' · Boss' : ''}` : '');
-    if (label) { ctx.fillStyle = '#ffffffb0'; ctx.fillText(label, 8, 5); }
-  }
-  function drawWarrior(R, x, ground, gear, sc, time) {
-    const tc = (slot, plain) => (gear[slot] ? tierOf(gear[slot].tier).color : plain);
-    const walking = sc.mode === 'walk' && sc.cheer <= 0;
-    const step = walking ? (Math.floor(time * 8) % 2) : 0;
-    const sitting = sc.mode === 'rest';
-    const y = ground - (sitting ? 10 : 13) - (sc.cheer > 0 ? Math.round(Math.abs(Math.sin(time * 10)) * 2) : 0);
-    // Legs and boots.
-    if (!sitting) { R(x + 1, y + 9, 1, 3 - step, '#3a3a44'); R(x + 3, y + 9, 1, 2 + step, '#3a3a44'); R(x + 1, y + 12 - step, 2, 1, tc('boots', '#5a4632')); R(x + 3, y + 11 + step, 2, 1, tc('boots', '#5a4632')); }
-    else R(x, y + 9, 6, 2, tc('boots', '#5a4632'));
-    // Body (armour), head, helm.
-    R(x, y + 4, 5, 5, tc('armor', '#6c6f80'));
-    if (gear.charm) R(x + 2, y + 5, 1, 1, tc('charm', '#fff'));
-    R(x + 1, y + 1, 3, 3, '#e0b48c');
-    R(x + 3, y + 2, 1, 1, '#1a1a1a');
-    R(x, y, 5, 2, tc('helm', '#8a8d99'));
-    // The blade: up when walking, out in a swing, high in a cheer.
-    const blade = tc('weapon', '#c9ccd6');
-    if (sc.swing > 0.5) { R(x + 5, y + 5, 7, 1, blade); R(x + 5, y + 6, 1, 1, '#6b4a2a'); }
-    else if (sc.cheer > 0) { R(x + 5, y - 5, 1, 8, blade); R(x + 4, y + 2, 3, 1, '#6b4a2a'); }
-    else { R(x + 5, y + 1, 1, 6, blade); R(x + 4, y + 6, 3, 1, '#6b4a2a'); }
-  }
-  function drawFoe(R, x, ground, m, time, look, hit) {
-    if (!m) return;
-    const bob = Math.round(Math.sin(time * 4) * 1);
-    const flash = hit ? '#ffffff' : null;
-    const c = (col) => flash || col;
-    switch (m.kind) {
-      case 'slime': { const sq = Math.sin(time * 6) > 0 ? 1 : 0; R(x - 4, ground - 5 + sq, 9, 5 - sq, c('#4fd18b')); R(x - 2, ground - 4 + sq, 1, 1, '#000'); R(x + 1, ground - 4 + sq, 1, 1, '#000'); break; }
-      case 'bat': { const wy = Math.sin(time * 18) > 0 ? -2 : 1; const y = ground - 16 + bob * 2; R(x - 1, y, 3, 3, c('#5b4a6b')); R(x - 5, y + wy, 4, 1, c('#5b4a6b')); R(x + 2, y + wy, 4, 1, c('#5b4a6b')); R(x, y + 1, 1, 1, '#ff5c6c'); break; }
-      case 'skeleton': { const y = ground - 14; R(x - 1, y, 4, 4, c('#e8e4d8')); R(x, y + 1, 1, 1, '#000'); R(x - 1, y + 5, 4, 5, c('#cfcabb')); R(x - 1, y + 10, 1, 4, c('#cfcabb')); R(x + 2, y + 10, 1, 4, c('#cfcabb')); R(x - 3, y + 6, 1, 6, c('#9a958a')); break; }
-      case 'spider': { const y = ground - 6; R(x - 3, y, 7, 4, c('#2a2230')); R(x - 1, y + 1, 1, 1, '#ff5c6c'); R(x + 1, y + 1, 1, 1, '#ff5c6c'); for (let i = 0; i < 3; i++) { const k = (Math.floor(time * 8) + i) % 2; R(x - 6 + i, y + 3 + k, 1, 3 - k, c('#2a2230')); R(x + 5 - i, y + 3 + k, 1, 3 - k, c('#2a2230')); } break; }
-      case 'golem': { const y = ground - 17; R(x - 4, y + 4, 9, 9, c('#6d6a63')); R(x - 2, y, 5, 4, c('#827e75')); R(x - 1, y + 1, 1, 1, look.fog); R(x + 1, y + 1, 1, 1, look.fog); R(x - 6, y + 5, 2, 7, c('#6d6a63')); R(x + 5, y + 5, 2, 7, c('#6d6a63')); R(x - 3, y + 13, 3, 4, c('#5b5852')); R(x + 1, y + 13, 3, 4, c('#5b5852')); break; }
-      case 'wraith': { const y = ground - 18 + bob * 2; ctx2(R, () => { R(x - 3, y, 7, 10, c('#b07cff')); R(x - 2, y + 10, 5, 3, c('#b07cff')); R(x - 1, y + 13, 3, 2, c('#b07cff')); }); R(x - 1, y + 3, 1, 1, '#fff'); R(x + 1, y + 3, 1, 1, '#fff'); break; }
-      default: { // the boss: big, crowned, in the realm's colour
-        const y = ground - 22;
-        R(x - 6, y + 5, 13, 14, c('#1d1a22')); R(x - 4, y, 9, 6, c('#2a2630')); R(x - 4, y - 3, 9, 2, '#ffd25a'); R(x - 4, y - 5, 1, 2, '#ffd25a'); R(x, y - 5, 1, 2, '#ffd25a'); R(x + 4, y - 5, 1, 2, '#ffd25a');
-        R(x - 2, y + 2, 2, 1, '#ff3d3d'); R(x + 1, y + 2, 2, 1, '#ff3d3d');
-        R(x - 9, y + 7, 3, 9, c(look.fog)); R(x + 7, y + 7, 3, 9, c(look.fog)); R(x - 4, y + 19, 3, 3, c('#1d1a22')); R(x + 2, y + 19, 3, 3, c('#1d1a22'));
-      }
-    }
-  }
-  function ctx2(R, draw) { const ctx = questRun.ctx; ctx.globalAlpha = 0.75; draw(); ctx.globalAlpha = 1; }
 
   // ---- Unstick (1.144.0, unstick.js): when you know what to do and can't start
   // Pick what's in the way, do the first card. Or "Don't make me choose": breathe, shrink the
@@ -3500,6 +3390,116 @@
     loadTasks(true);
   }
 
+  // ---- a task into a time block, and a block into a task (1.159.0): from its menu, or dropped at the far edge of
+  // a day (the right edge for a block, the left for a task, as a day's right half makes blocks). Its name, notes,
+  // tags, time and length go with it; Undo turns it back.
+  const nextHalfHour = () => { const d = new Date(); d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0); return d; };
+  async function taskToBlock(src, start, end) {
+    const t = tasks.find((x) => x.id === src.id) || {};
+    if (t.mirror || src.mirror) return toast('This task follows a calendar entry for the Pi: change the entry instead.', 'warn');
+    if (t.repeat || src.repeat) return toast('A repeating task stays a task.', 'warn');
+    const cal = newBlockCalendar();
+    if (!cal) return toast('There is no calendar here to keep a block in.', 'warn');
+    const title = t.label || src.title || t.title;
+    const at = start || (src.start && !src.allDay ? toDate(src.start) : t.start ? new Date(t.start) : nextHalfHour());
+    const minutes = Math.max(15, t.minutes || src.minutes || 30);
+    const until = end && end > at ? end : new Date(+at + minutes * 60000);
+    const fields = { title, notes: t.notes || src.notes || '', start: at.toISOString(), end: until.toISOString(), allDay: false, calendarId: cal.id, tags: t.tags || src.tags || [] };
+    const was = { title: t.title || title, notes: fields.notes, tags: fields.tags, listId: t.listId, start: t.start || (!src.allDay && src.start) || null, date: t.date || null, minutes: t.minutes || null };
+    try {
+      let made = await onyx.createEvent(fields);
+      await onyx.deleteTask(src.id);
+      let back = null;
+      const remake = async () => {
+        back = await onyx.createTask({ title: was.title, notes: was.notes, tags: was.tags, ...(was.listId ? { listId: was.listId } : {}), ...(was.date ? { due: was.date } : {}) });
+        if (was.start) await onyx.resizeTask(back.id, { start: new Date(was.start).toISOString(), minutes: was.minutes || minutes }).catch(() => {});
+      };
+      recordAction(`"${title}" is a time block now`, async () => { await remake(); await onyx.deleteEvent(made.id); }, async () => { made = await onyx.createEvent(fields); await onyx.deleteTask(back.id); });
+    } catch (err) {
+      fail(err);
+    }
+    refetch(true);
+    loadTasks(true);
+  }
+  async function blockToTask(src, start, end) {
+    if (!src.writable) return toast(`"${src.calendarName}" is read-only here, so this stays a block.`, 'warn');
+    if (src.seriesId) return toast('A repeating block stays a block: skip a day of it from its menu instead.', 'warn');
+    const at = start || toDate(src.start), until = end || toDate(src.end);
+    const minutes = Math.max(5, Math.round((until - at) / 60000));
+    const keep = { title: src.title || 'Untitled', notes: src.notes || src.memo || '', tags: src.tags || [] };
+    try {
+      let task = await onyx.createTask(keep);
+      const place = async (id) => (src.allDay ? onyx.updateTask(id, { due: ymd(at) }) : onyx.resizeTask(id, { start: at.toISOString(), minutes }));
+      await place(task.id);
+      await onyx.deleteEvent(src.id);
+      const copy = { title: src.title, notes: src.notes || '', location: src.location || '', start: src.start, end: src.end, allDay: !!src.allDay, calendarId: src.calendarId, tags: src.tags || [] };
+      let back = null;
+      recordAction(`"${keep.title}" is a task now`, async () => { back = await onyx.createEvent(copy); await onyx.deleteTask(task.id); },
+        async () => { task = await onyx.createTask(keep); await place(task.id); await onyx.deleteEvent(back.id); });
+    } catch (err) {
+      fail(err);
+    }
+    refetch(true);
+    loadTasks(true);
+  }
+  /** What dropping this entry here would turn it into: 'block' at a day's far right edge, 'task' at its far left. */
+  const EDGE = 0.16;
+  function convertZoneAt(src, x, y) {
+    if (!src || x == null) return null;
+    const col = document.elementsFromPoint(x, y).find((el) => el.matches?.('.fc-timegrid-col[data-date]'));
+    if (!col) return null;
+    const r = col.getBoundingClientRect();
+    const f = (x - r.left) / r.width;
+    if (src.kind === 'task' && f > 1 - EDGE) return { zone: 'block', col: r };
+    if (src.kind === 'event' && f < EDGE && !src.seriesId && src.writable && !src.aware) return { zone: 'task', col: r };
+    return null;
+  }
+  const convertDrag = { src: null, zone: null, hint: null, move: null, pending: null };
+  function convertDragStart(info) {
+    const src = info.event.extendedProps.src;
+    if (!src || (src.kind !== 'task' && src.kind !== 'event')) return;
+    convertDrag.src = src;
+    convertDrag.zone = null;
+    convertDrag.hint = h('div', { class: 'convert-hint', hidden: true }, h('span'));
+    document.body.append(convertDrag.hint);
+    convertDrag.move = (e) => {
+      const p = e.touches?.[0] || e;
+      const z = convertZoneAt(src, p.clientX, p.clientY);
+      convertDrag.zone = z?.zone || null;
+      const hint = convertDrag.hint;
+      hint.hidden = !z;
+      if (!z) return;
+      const w = Math.max(18, z.col.width * EDGE);
+      Object.assign(hint.style, { left: `${z.zone === 'block' ? z.col.right - w : z.col.left}px`, top: `${z.col.top}px`, width: `${w}px`, height: `${z.col.height}px` });
+      hint.className = `convert-hint ${z.zone}`;
+      hint.firstChild.textContent = z.zone === 'block' ? 'Make it a block' : 'Make it a task';
+    };
+    document.addEventListener('pointermove', convertDrag.move, true);
+    document.addEventListener('touchmove', convertDrag.move, true);
+  }
+  /** The drag is over: a drop at the edge waits a moment for the calendar's drop (with its new time), or turns it as it was. */
+  function convertDragStop(info) {
+    document.removeEventListener('pointermove', convertDrag.move, true);
+    document.removeEventListener('touchmove', convertDrag.move, true);
+    convertDrag.hint?.remove();
+    const { src, zone } = convertDrag;
+    convertDrag.src = convertDrag.zone = convertDrag.hint = null;
+    if (!src || !zone) return;
+    const pending = { id: info.event.id, src, zone };
+    convertDrag.pending = pending;
+    setTimeout(() => { if (convertDrag.pending === pending) { convertDrag.pending = null; (zone === 'block' ? taskToBlock : blockToTask)(src); } }, 60);
+  }
+  /** The calendar's drop, when it is one at the edge: it turns into the other kind at the time it was dropped at. */
+  function convertDrop(info) {
+    const p = convertDrag.pending;
+    if (!p || p.id !== info.event.id) return false;
+    convertDrag.pending = null;
+    info.revert();
+    const start = info.event.start, end = info.event.end || new Date(+info.event.start + 30 * 60000);
+    (p.zone === 'block' ? taskToBlock : blockToTask)(p.src, start, end);
+    return true;
+  }
+
   /**
    * Does a change to a dropped task and shows it. With `label`, it is recorded for Undo here (which puts the
    * task back where it was: its day and time, no date, or the backburner); without, `run` records its own.
@@ -3752,7 +3752,7 @@
         openEntry(src, anchor);
       },
       // One of several picked blocks (Shift and a drag): they all move together.
-      eventDrop: (info) => (carriedWith(info.event.id) ? moveMany(info) : onMove(info)),
+      eventDrop: (info) => (convertDrop(info) ? null : carriedWith(info.event.id) ? moveMany(info) : onMove(info)),
       // While carried: where it would land, pulled to the end of an entry just above it (shown live).
       eventAllow: (drop, dragged) => { carryAt(dragged, drop); return true; },
       eventResize: onMove,
@@ -3760,7 +3760,7 @@
       // previous) week, so an entry can be carried there and dropped.
       // While it is carried, the entry itself follows the pointer freely; where it will land
       // (snapped to the grid) shows as an outline, and it snaps there when dropped.
-      eventDragStart: (info) => { hidePeek(); hideTapBubble(); edgeNavStart(); floatStart(info); multiCarryStart(info); },
+      eventDragStart: (info) => { hidePeek(); hideTapBubble(); edgeNavStart(); floatStart(info); multiCarryStart(info); if (!carriedWith(info.event.id)) convertDragStart(info); },
       eventDragStop: (info) => {
         // Let go over the task list: off the calendar, to do another time (the calendar puts it back first).
         const p = info.jsEvent?.changedTouches?.[0] || info.jsEvent;
@@ -3769,7 +3769,7 @@
         floatStop();
         multiCarryStop();
         afterDrag(info);
-        if (toList) laterFromCalendar(info.event.extendedProps.src, toList);
+        if (toList) { convertDragStop({ event: { id: null } }); laterFromCalendar(info.event.extendedProps.src, toList); } else convertDragStop(info);
       },
       eventResizeStart: (info) => { hidePeek(); hideTapBubble(); stretchStart(info); },
       eventResizeStop: (info) => { stretchStop(); afterDrag(info); },
@@ -6243,6 +6243,10 @@
           class: 'btn burner-btn', title: 'Send it to the backburner: off the calendar, kept as a task for later (its notes, tags and length go with it)',
           onclick: () => blockToBackburner(),
         }, icon('stove'), 'Backburner'),
+        src && !readOnly && !src.seriesId && !src.done && !src.aware && h('button', {
+          class: 'btn', title: 'Turn it into a task at the same time (its name, notes, tags and length go with it). Or drag it to the far left of a day.',
+          onclick: () => { done(); blockToTask(src); },
+        }, icon('check'), 'Make it a task'),
         // A new block: Hyperfocus adds it, then sets up the session on it.
         !src && h('button', { class: 'btn focus-btn', title: 'Add this block and start Hyperfocus on it',
           onclick: () => save((made) => openFocusSetup(focusEntry(made))) }, icon('target'), 'Hyperfocus'),
@@ -6795,10 +6799,10 @@
   }
 
   /**
-   * The sound of ticking something off (settings.doneSound): "soft", a short warm pop that lifts a little; "click",
+   * The sound of ticking something off (settings.doneSound): "soft", a bright little ding (1.159.0); "click",
    * a tiny tap, like a switch; or "off". Quiet and over in a fifth of a second. The phone also gives a tiny buzz.
    */
-  const DONE_SOUNDS = [['soft', 'Soft'], ['click', 'Click'], ['off', 'Off']];
+  const DONE_SOUNDS = [['soft', 'Ding'], ['click', 'Click'], ['off', 'Off']];
   function doneSound(kind = S.settings?.doneSound || 'soft') {
     try {
       if (kind !== 'off') {
@@ -6827,9 +6831,19 @@
           tone(1500, 900, 0, 0.035, 0.07);   // the tap
           tone(420, 380, 0, 0.05, 0.05);     // a little body under it
         } else {
-          tone(660, 880, 0, 0.17, 0.085);    // the pop, lifting a fourth
-          tone(330, 440, 0, 0.12, 0.05);     // warmth an octave down
-          tone(1320, 1760, 0.004, 0.06, 0.012); // a breath of shine
+          // A bright little ding (as Tamkeen's), plucked: no swell, just the strike and its fall.
+          const pluck = (f, at, len, type, vol) => {
+            const o = ctx.createOscillator(), g = ctx.createGain();
+            o.type = type;
+            o.frequency.setValueAtTime(f, t0 + at);
+            g.gain.setValueAtTime(vol, t0 + at);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+            o.connect(g).connect(ctx.destination);
+            o.start(t0 + at);
+            o.stop(t0 + at + len + 0.02);
+          };
+          pluck(880, 0, 0.14, 'triangle', 0.07);
+          pluck(1320, 0.05, 0.18, 'sine', 0.05);
         }
       }
     } catch { /* no sound: the circle still fills */ }
@@ -7354,6 +7368,10 @@
           title: t.backburner ? 'Take it off the backburner: it goes back to the tasks with no date' : 'Send it to the backburner: its date comes off, and it waits at the foot of your tasks for later',
           onclick: () => run(() => (t.backburner ? offBackburner(t) : taskToBackburner(t))),
         }, icon('stove'), t.backburner ? 'Off the backburner' : 'Backburner'),
+        !t.mirror && !t.done && !t.repeat && t.provider && h('button', {
+          class: 'btn', title: 'Turn it into a time block on your calendar, at its time (or the next half hour). Or drag it to the far right of a day.',
+          onclick: () => { closePopover(); taskToBlock({ kind: 'task', id: t.id, title: t.label || t.title, start: t.start, notes: t.notes, tags: t.tags, minutes: t.minutes }); },
+        }, icon('calendar'), 'Make it a block'),
         h('div', { class: 'grow' }),
         h('button', { class: 'btn primary', onclick: save }, 'Save')),
     ]);

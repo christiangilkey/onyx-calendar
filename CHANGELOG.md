@@ -2,9 +2,15 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
-## 1.162.0 · Whiteboard pictures and videos on the phone
+## 1.162.1 · Whiteboard pictures and videos on the phone, fixed
 
 _2026-12-15_
+
+- Small fixes
+
+## 1.162.0 · Whiteboard pictures and videos on the phone
+
+_2026-12-14_
 
 - Only pictures and videos you picked or dropped on a board on the PC are sent to the phone. Ones a chat added stay on the PC: the phone shows the card with the file name and "On your PC".
 - When the PC is out of reach, or a file is too big for the phone (over 15 MB for a picture or 40 MB for a video), the card shows the file name and why instead of "Can't find this file".

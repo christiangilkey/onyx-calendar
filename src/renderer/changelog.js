@@ -2,8 +2,16 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
-  "version": "1.162.0",
+  "version": "1.162.1",
   "date": "2026-12-15",
+  "title": "Whiteboard pictures and videos on the phone, fixed",
+  "items": [
+   "Small fixes"
+  ]
+ },
+ {
+  "version": "1.162.0",
+  "date": "2026-12-14",
   "title": "Whiteboard pictures and videos on the phone",
   "items": [
    "Only pictures and videos you picked or dropped on a board on the PC are sent to the phone. Ones a chat added stay on the PC: the phone shows the card with the file name and \"On your PC\".",

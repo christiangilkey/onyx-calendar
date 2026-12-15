@@ -59,7 +59,10 @@ test('the window may play them (its own files only) and the phone app gets the a
   const html = fs.readFileSync(path.join(root, 'src/renderer/index.html'), 'utf8');
   const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /default-src 'self'/);
-  assert.match(csp, /media-src 'self' onyx-media:;/, 'its own files, and the pictures and videos put on a board (1.161.0)');
+  assert.match(csp, /media-src 'self' onyx-media:( blob:)?;/, 'its own files, and the pictures and videos put on a board (1.161.0)');
+  // The phone shows a board's picture or video from a blob: URL fetched from the PC (1.162.1).
+  assert.match(csp, /img-src [^;]*blob:/);
+  assert.match(csp, /media-src [^;]*blob:/);
   const build = fs.readFileSync(path.join(root, 'scripts/build-mobile.js'), 'utf8');
   assert.match(build, /cpSync\(path\.join\(src, 'assets'\), path\.join\(out, 'assets'\)/);
   const scene = fs.readFileSync(path.join(root, 'mobile/android/app/src/main/java/com/onyxcalendar/app/FocusScene.java'), 'utf8');

@@ -2,9 +2,18 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
-  "version": "1.161.0",
+  "version": "1.162.0",
   "date": "2026-12-15",
-  "title": "Pictures, videos and links on boards",
+  "title": "Whiteboard pictures and videos on the phone",
+  "items": [
+   "Only pictures and videos you picked or dropped on a board on the PC are sent to the phone. Ones a chat added stay on the PC: the phone shows the card with the file name and \"On your PC\".",
+   "When the PC is out of reach, or a file is too big for the phone (over 15 MB for a picture or 40 MB for a video), the card shows the file name and why instead of \"Can't find this file\"."
+  ]
+ },
+ {
+  "version": "1.161.0",
+  "date": "2026-12-14",
+  "title": "Pictures, videos and web links on whiteboards, cards you can resize, and a short API for chats",
   "items": [
    "Boards: three new cards. A Web link card shows the page's name and address and opens it in your browser (Open ↗). A Picture card shows an image from this PC. A Video card plays a video from this PC, with its own player. Add them from the Add menu (pick a file, or paste an address), or drag files from Explorer onto the board.",
    "Every card can be resized: drag its bottom-right corner. Onyx keeps the size. Pictures and videos keep their own shape as they grow.",

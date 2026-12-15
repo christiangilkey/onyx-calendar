@@ -14812,7 +14812,9 @@
       onOpen: (n) => openBoardCard(n),
       onOpenLink: (l, rect) => openBoardLink(l, rect),
       openUrl: (u) => onyx.open(u),
-      onDropFiles: (files, at) => { const paths = files.map((f) => onyx.pathOf?.(f)).filter(Boolean); if (paths.length) addBoardFiles(paths, at); },
+      onDropFiles: (files, at) => { const paths = files.map((f) => onyx.pathOf?.(f)).filter(Boolean); if (paths.length) { onyx.allowBoardMedia?.(paths).catch?.(() => {}); addBoardFiles(paths, at); } },
+      // The phone: a card's picture or video comes from the PC (only ones picked there by hand).
+      loadMedia: onyx.boardMedia ? (src) => onyx.boardMedia(src) : null,
       onDelete: (n) => deleteBoardCard(n),
       when: placedText,
       onCam: (c) => { clearTimeout(boardCamT); boardCamT = setTimeout(() => writeLocal(`onyx.boardCam.${board.cur?.id}`, c), 400); },

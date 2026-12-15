@@ -26,6 +26,7 @@ A chat can show you things on an Onyx whiteboard (notes, web links, pictures and
 - **Titles.** With no title, a link is named after its site and a file after its file name.
 - **Size.** `w` (80–1600) and `h` (40–1600) set the size. Every card can also be resized by its corner grip in the app.
 - **Files.** Files stay where they are. The app shows them through its own `onyx-media:` protocol, which serves picture and video files only, and nothing is copied.
+- **On the phone.** The phone shows only the pictures and videos picked or dropped on the PC by hand. Files a chat adds stay on the PC: the phone shows the card with the file name and "On your PC". The phone fetches a picked file from the PC while it can reach it, and no file goes into cloud sync.
 - **Errors.** A bad address, a relative path or a missing file is refused with a one-line reason.
 
 ## Ledger example

@@ -6,6 +6,7 @@
 //   GET  /api/tasks
 //   GET  /api/calendars
 //   POST /app/rpc      the Android app (same commands as the desktop window)
+//   GET  /app/media    a whiteboard's picture or video, for the Android app (board-media.js)
 //   POST /sync         other linked desktops (sync.js; encrypted with the desktops' own key)
 //   GET  /health       no token needed
 //
@@ -466,6 +467,17 @@ async function appCall(msg) {
   }
 }
 
+/** A picture or a video on a whiteboard, sent whole: only ones picked on this PC by hand (board-media.js). */
+function appMedia(req, res, src) {
+  if (req.method !== 'GET') return send(res, 405, { error: 'Use GET.' }, { Allow: 'GET' });
+  const found = require('./board-media').lookup(src || '');
+  if (found.status !== 200) return send(res, found.status, { ok: false, error: found.error });
+  res.writeHead(200, { ...CORS, 'Content-Type': found.mime, 'Content-Length': found.size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  const stream = fs.createReadStream(found.file);
+  stream.on('error', () => res.destroy());
+  stream.pipe(res);
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -496,6 +508,7 @@ async function handle(req, res) {
   }
   if (!authorised(req)) return send(res, 401, { ok: false, error: 'Missing or wrong token. Send "Authorization: Bearer <token>" (the token is in Onyx Calendar > Settings > MCP server).' }, { 'WWW-Authenticate': 'Bearer' });
   if (route === '/app/rpc') return appRpc(req, res);
+  if (route === '/app/media') return appMedia(req, res, url.searchParams.get('src'));
 
   if (route === '/mcp' || route === '/') {
     // No server-initiated stream and no sessions: every POST is answered with plain JSON.

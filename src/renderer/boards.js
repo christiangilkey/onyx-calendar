@@ -25,6 +25,7 @@
   const SIZE = { w: [80, 1600], h: [40, 1600] };
   /** The address a picture or a video on this PC is shown from (main.js: serveMedia). */
   const mediaUrl = (file) => `onyx-media://file/${encodeURIComponent(String(file || ''))}`;
+  const fileName = (p) => String(p || '').split(/[\\/]/).pop();
   const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
   // An optional step, each time: run it (it is planned like a step), skip it this time, or drop it. Skipped or
   // dropped, the route still goes on through it to what comes after. Not picked yet: it waits for a call.
@@ -618,12 +619,28 @@
       const box = el('div', 'wb-media');
       if (!n.src) { box.append(el('div', 'wb-media-none', n.kind === 'video' ? 'No video picked' : 'No picture picked')); return box; }
       const m = document.createElement(n.kind === 'video' ? 'video' : 'img');
-      m.src = mediaUrl(n.src);
       if (n.kind === 'video') { m.controls = true; m.preload = 'metadata'; } else { m.alt = n.title || ''; m.draggable = false; m.loading = 'lazy'; }
       // Its real size known: the arrows go to where the card really ends.
       m.addEventListener(n.kind === 'video' ? 'loadedmetadata' : 'load', () => { measure(); drawLines(); }, { once: true });
-      m.addEventListener('error', () => { box.replaceChildren(el('div', 'wb-media-none', 'Can\'t find this file')); measure(); drawLines(); }, { once: true });
-      box.append(m);
+      // Not on the PC: the file stays on the PC, fetched from it (o.loadMedia, the phone), or its name is shown.
+      if (!o.loadMedia) {
+        m.src = mediaUrl(n.src);
+        m.addEventListener('error', () => { box.replaceChildren(el('div', 'wb-media-none', 'Can\'t find this file')); measure(); drawLines(); }, { once: true });
+        box.append(m);
+        return box;
+      }
+      const away = (why) => {
+        const note = el('div', 'wb-media-none wb-media-away');
+        note.append(el('b', 'wb-media-name', fileName(n.src)), el('span', '', why || 'On your PC'));
+        box.replaceChildren(note); measure(); drawLines();
+      };
+      box.append(el('div', 'wb-media-none', n.kind === 'video' ? 'Loading the video…' : 'Loading the picture…'));
+      m.addEventListener('error', () => away(), { once: true });
+      Promise.resolve().then(() => o.loadMedia(n.src)).then((url) => {
+        if (!url) { away(); return; }
+        m.src = url;
+        box.replaceChildren(m); measure(); drawLines();
+      }, (err) => away(err?.message));
       return box;
     }
 
@@ -1125,7 +1142,7 @@
     return api;
   }
 
-  const api = { KINDS, SHOWN, MEDIA, mediaUrl, hostOf, CHOICES, MAX_NOTES, NOTE_COLORS, route, planSteps, optionalText, backToBack, branchName, linkPath, lengthText, newBoard, newId, fromList, rowsOf, mount, inkPath, simplifyInk, eraseInk, hsvToHex, hexToHsv, GRID, snap, inBand };
+  const api = { KINDS, SHOWN, MEDIA, mediaUrl, fileName, hostOf, CHOICES, MAX_NOTES, NOTE_COLORS, route, planSteps, optionalText, backToBack, branchName, linkPath, lengthText, newBoard, newId, fromList, rowsOf, mount, inkPath, simplifyInk, eraseInk, hsvToHex, hexToHsv, GRID, snap, inBand };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.OnyxBoards = api;
 })();

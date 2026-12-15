@@ -155,6 +155,7 @@ contextBridge.exposeInMainWorld('onyx', {
   },
   saveBoard: (board) => call('board:save', board),
   pickBoardMedia: (kind) => call('board:pickMedia', kind),
+  allowBoardMedia: (paths) => call('board:allowMedia', paths),
   deleteBoard: (id) => call('board:delete', id),
   timeChunks: () => call('timeChunks'),
   saveTimeChunk: (chunk) => call('timeChunk:save', chunk),

@@ -3354,6 +3354,9 @@ body.board-on #prev, body.board-on #next, body.board-on #today { visibility: hid
 .wb-media img, .wb-media video { display: block; width: 100%; height: auto; max-height: 1400px; object-fit: contain; }
 .wb-media video { background: #000; cursor: auto; }
 .wb-media-none { padding: 22px 10px; line-height: 1.3; text-align: center; color: var(--muted, #8a8a99); font-size: 12px; }
+/* On the phone: the file stays on the PC, so its name is shown, and why (1.162.0). */
+.wb-media-away { display: flex; flex-direction: column; gap: 4px; }
+.wb-media-away .wb-media-name { color: var(--text, #e6e6ee); font-weight: 600; overflow-wrap: anywhere; }
 .wb-url { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted, #8a8a99); min-width: 0; }
 .wb-host { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-go { flex: none; padding: 3px 9px; border-radius: 999px; border: 1px solid #2f4a5a; background: #13232c; color: #9fe0ff; font: inherit; font-size: 12px; cursor: pointer; }

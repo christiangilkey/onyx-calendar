@@ -537,8 +537,11 @@ const HANDLERS = {
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: kind === 'video' ? 'Videos' : kind === 'image' ? 'Pictures' : 'Pictures and videos', extensions: exts }],
     });
-    return res.canceled ? [] : res.filePaths;
+    // Picked here by hand: the phone may be sent them (board-media.js).
+    return res.canceled ? [] : require('./board-media').allow(res.filePaths);
   },
+  // Files dropped on a board on this PC: picked by hand as well.
+  'board:allowMedia': (paths) => require('./board-media').allow(paths),
   'files:open': (id, reveal) => library.openLocal(id, !!reveal),
   // The on-screen popup (only the PC has windows to pop up; the phone shows it in the app).
   'alert:show': (a) => showAlert(a),

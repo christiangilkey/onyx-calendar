@@ -791,6 +791,42 @@
     return setUpdate({ status: 'available', version, notes, url });
   }
 
+  // Pictures and videos on whiteboards (1.162.0): the files stay on the PC, and the phone fetches one
+  // when a card shows it (GET /app/media, with the pairing link's key). The PC sends only files picked
+  // on it by hand. Fetched through Android's own network stack (see post) and shown from memory, kept
+  // while the app is open. Out of reach, or not sent: the card shows the file's name instead.
+  const MEDIA_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', m4v: 'video/mp4', ogv: 'video/ogg', mkv: 'video/x-matroska' };
+  const MEDIA_WHY = { 403: 'On your PC (added there by a chat, so it stays there)', 404: 'Not on your PC any more', 413: 'On your PC (too big to show on the phone)' };
+  const media = new Map(); // src → Promise of a blob: URL
+  async function fetchMedia(src) {
+    if (!conn?.token || !conn.addresses?.length) throw new Error('On your PC');
+    if (!online) throw new Error('On your PC: open Onyx on the PC, on the same wifi');
+    const address = await route().catch(() => null);
+    if (!address) throw new Error('On your PC: open Onyx on the PC, on the same wifi');
+    const url = `http://${address}/app/media?src=${encodeURIComponent(src)}`;
+    const ext = (String(src).match(/\.([A-Za-z0-9]{1,5})$/) || [])[1]?.toLowerCase() || '';
+    const http = native && window.Capacitor?.Plugins?.CapacitorHttp;
+    if (http) {
+      const res = await http.request({ url, method: 'GET', headers: { Authorization: `Bearer ${conn.token}` }, responseType: 'blob', connectTimeout: 7000, readTimeout: 120000 });
+      if (res.status !== 200) throw new Error(MEDIA_WHY[res.status] || 'On your PC');
+      const type = Object.entries(res.headers || {}).find(([k]) => k.toLowerCase() === 'content-type')?.[1] || MEDIA_MIME[ext] || 'application/octet-stream';
+      const blob = await (await fetch(`data:${type};base64,${String(res.data || '').replace(/\s+/g, '')}`)).blob();
+      return URL.createObjectURL(blob);
+    }
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${conn.token}` } });
+    if (res.status !== 200) throw new Error(MEDIA_WHY[res.status] || 'On your PC');
+    return URL.createObjectURL(await res.blob());
+  }
+  function boardMedia(src) {
+    if (!media.has(src)) {
+      const p = fetchMedia(src);
+      media.set(src, p);
+      // Not shown this time: asked again on the next look, a minute on (the PC may be on by then).
+      p.catch(() => setTimeout(() => { if (media.get(src) === p) media.delete(src); }, 60000));
+    }
+    return media.get(src);
+  }
+
   /** Sets this device up to work on its own: the PC's hand-off (asked of the PC, or from a setup link) opened with the sync code. */
   async function standaloneSetUp(code, blob) {
     if (!engine) throw new Error('This version of the app can\'t work on its own yet. Update it first.');
@@ -1146,6 +1182,7 @@
     boards: () => call('boards'),
     saveBoard: (board) => call('board:save', board),
     deleteBoard: (id) => call('board:delete', id),
+    boardMedia: (src) => boardMedia(src),
     timeChunks: () => call('timeChunks'),
     saveTimeChunk: (chunk) => call('timeChunk:save', chunk),
     deleteTimeChunk: (id, day) => call('timeChunk:delete', id, day),

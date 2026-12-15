@@ -4505,3 +4505,35 @@ body.has-quest.mobile:has(#quest.big:not(.small)) #toasts { bottom: calc(84px + 
 .convert-hint { position: fixed; z-index: 40; pointer-events: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--accent) 22%, transparent); border: 2px dashed var(--accent); }
 .convert-hint.task { background: color-mix(in srgb, #4fd18b 20%, transparent); border-color: #4fd18b; }
 .convert-hint span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 11.5px; font-weight: 700; color: var(--text); white-space: nowrap; text-shadow: 0 1px 3px #000; }
+
+/* ------------------------------------------------------------ Ringing in the web app (app.js, webRingShow; 1.163.0)
+   Over everything: a call screen for a reminder call, an alarm screen for the rest, until a button is pressed. */
+.wr-shade { position: fixed; inset: 0; z-index: 1100; display: grid; place-items: center; padding: 18px;
+  background: radial-gradient(circle at 50% 30%, rgba(40, 32, 90, .96), rgba(4, 4, 8, .97) 70%); animation: alert-in .25s ease-out; }
+.wr-shade.wr-call { background: radial-gradient(circle at 50% 30%, rgba(20, 70, 50, .96), rgba(3, 8, 6, .97) 70%); }
+.wr-card { width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; color: #fff; }
+.wr-ring { width: 112px; height: 112px; margin-bottom: 14px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent); box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); animation: wr-pulse 1.4s ease-out infinite; }
+.wr-call .wr-ring { background: #2fbf71; box-shadow: 0 0 0 0 rgba(47, 191, 113, .6); }
+.wr-ring .ico { width: 48px; height: 48px; animation: rb-ring 1.2s ease-in-out infinite; }
+.wr-ring .ico svg { width: 100%; height: 100%; }
+@keyframes wr-pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .35); } 100% { box-shadow: 0 0 0 34px rgba(255, 255, 255, 0); } }
+@media (prefers-reduced-motion: reduce) { .wr-ring, .wr-ring .ico { animation: none; } }
+.wr-head { font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
+.wr-title { font-size: 30px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.wr-line { font-size: 16px; opacity: .85; white-space: pre-line; }
+.wr-clock { font-size: 15px; opacity: .6; font-variant-numeric: tabular-nums; }
+.wr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 26px; width: 100%; }
+.wr-btn { flex: 1 1 160px; min-height: 58px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0 22px;
+  border-radius: 99px; border: 0; font-size: 17px; font-weight: 800; cursor: pointer; }
+.wr-btn .ico { width: 20px; height: 20px; }
+.wr-ok { background: #2fbf71; color: #04140b; }
+.wr-ok:hover { background: #3fd681; }
+.wr-later { background: rgba(255, 255, 255, .14); color: #fff; }
+.wr-later:hover { background: rgba(255, 255, 255, .22); }
+.wr-small { margin-top: 18px; font-size: 12.5px; opacity: .55; }
+/* The note in the web app: what rings here, and the tap the browser needs before it plays a sound. */
+.wr-banner { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 900;
+  display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 9px 16px; border-radius: 99px;
+  border: 1px solid #5a4a12; background: #f5b83d; color: #1a1206; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 30px rgba(0, 0, 0, .5); }
+.wr-banner .ico { width: 16px; height: 16px; flex: none; }

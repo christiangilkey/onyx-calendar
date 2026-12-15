@@ -52,6 +52,15 @@
     ev('i1/feed', 'Formation', 1, 6, 0, 6, 45),
     { ...ev('g1/family', 'Leave', 3, 0, 0, 0, 0, {}, ['family']), allDay: true, start: ymd(day(3)), end: ymd(day(5)) },
   ];
+  // Ringing in the web app (?webring): Onyx as if open in a browser tab, with a reminder call due now and an
+  // alarm in 20 seconds (app.js, tickWebRing).
+  if (new URLSearchParams(location.search).has('webring')) {
+    const at = (ms) => new Date(Date.now() + ms).toISOString();
+    events.push(
+      { ...ev('g1/personal', 'Doctor call-back', 0, 0, 0, 0, 0, { piCall: true }, ['health']), start: at(15 * 60000), end: at(45 * 60000), piAlerts: [{ at: at(-5000), kind: 'call' }] },
+      { ...ev('local/blocks', 'Take the bread out', 0, 0, 0, 0, 0, { piCall: true }), start: at(5 * 60000), end: at(10 * 60000), piAlerts: [{ at: at(20000), kind: 'alarm' }] },
+    );
+  }
   const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const mockCravings = Array.from({ length: 14 }, () => ({ outcome: 'passed', triggers: [] }));
   // The warrior's quest (quest.js): a week of wins already won, unless ?quest=new. ?quest=boss makes the first
@@ -1051,6 +1060,7 @@
     },
     updateState: async () => ({ ...update }),
     onUpdate: (fn) => updateListeners.add(fn),
+    ...(new URLSearchParams(location.search).has('webring') ? { isWeb: true } : {}),
   };
   let update = { status: 'available', current: '1.3.0', version: '1.4.0', notes: 'What\'s new\n\n- An update button\n- Popups for new versions' };
   const updateListeners = new Set();

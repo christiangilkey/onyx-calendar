@@ -2,18 +2,26 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
-## 1.162.2 · Whiteboard videos: seeking works
+## 1.163.0 · Alarms and calls ring in the web app
 
 _2026-12-15_
 
-- You can drag through a video on a whiteboard, or click further along its bar, and it jumps there. Before, it only played from the start.
-- Pressing a video's own buttons no longer moves its card or counts as a second finger.
+- It works from the synced data, so it rings with the PC off and with no phone signal, as long as the tab is open and online (Wi-Fi is enough).
+- A reminder rings once across tabs and reloads. One more than 10 minutes late is skipped, not rung.
+- A small banner says what the tab needs: one tap for sound, permission for notifications, and that it only rings while the tab stays open (a phone's browser may pause it in the background).
+
+## 1.162.2 · Whiteboard videos: seeking works
+
+_2026-12-14_
+
+- Whiteboard videos: seeking works
 
 ## 1.162.1 · Whiteboard pictures and videos on the phone, fixed
 
-_2026-12-15_
+_2026-12-14_
 
-- Small fixes
+- Whiteboard pictures and videos now show on the phone. In 1.162.0 the app's security settings blocked the picture or video the phone fetched from the PC, so the card showed "On your PC" even when the PC had sent it.
+- Adds blob: to img-src and media-src in the page's CSP (found by the Mobile session).
 
 ## 1.162.0 · Whiteboard pictures and videos on the phone
 

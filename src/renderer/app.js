@@ -2297,6 +2297,7 @@
         if (e.kind !== 'event' || !e.piCall || e.callAck) continue;
         const start = new Date(e.start);
         if (e.piAlerts?.length) {
+          if (onyx.isWeb) continue; // the web app rings these itself (tickWebRing)
           for (const al of e.piAlerts) {
             const at = Date.parse(al.at);
             if (now >= at && now - at < 90000 && start.getTime() > now) fire(`${al.kind}|${e.id}|${e.start}|${al.at}`, () => popupFor(e, al.kind, { key: `${al.kind}|${e.id}|${al.at}` }));
@@ -2332,6 +2333,111 @@
     }
   }
 
+  // ---- ringing in the web app (1.163.0): while Onyx is open in a browser tab, its alarms, reminder calls,
+  // pushes and wake-up/bedtime alarms ring in the tab (web-ring.js says what is due). For wifi with no cell
+  // service: it reads the synced data, so it needs no PC and no phone signal. Nothing is sent from here.
+  const webRing = { last: 0, open: null, queue: [], snoozed: [], timer: 0, flash: 0, title: '' };
+  const WR_KEY = 'onyx.webRing.fired';
+  const WR_TOLD = 'onyx.webRing.told'; // the limits said once (paintWebRingBanner)
+  const webRingFired = () => { try { return JSON.parse(localStorage.getItem(WR_KEY) || '{}') || {}; } catch { return {}; } };
+  function tickWebRing() {
+    if (!onyx.isWeb || !nextRun.loaded || typeof OnyxWebRing === 'undefined') return;
+    const now = Date.now();
+    if (now - webRing.last < 4000) return;
+    webRing.last = now;
+    const fired = webRingFired(); // shared by every Onyx tab in this browser: one rings, not each
+    const rings = OnyxWebRing.due({ items: nextRun.items, days: dayAlarmsOf(S?.settings), fired, now });
+    const { ready, wait } = OnyxWebRing.dueSnoozed(webRing.snoozed, now);
+    webRing.snoozed = wait;
+    if (rings.length) { try { localStorage.setItem(WR_KEY, JSON.stringify(OnyxWebRing.mark(fired, rings, now))); } catch { /* rings again on reload */ } }
+    for (const r of [...rings, ...ready]) webRingShow(r);
+  }
+
+  /** The ringing screen: a call screen for a reminder call, an alarm screen for the rest. Rings until a button is pressed. */
+  function webRingShow(r) {
+    if (webRing.open) { if (webRing.open.key !== r.key && !webRing.queue.some((q) => q.key === r.key)) webRing.queue.push(r); return; }
+    const [head, line] = OnyxWebRing.words(r);
+    const call = r.kind === 'call';
+    const day = r.kind === 'wake' || r.kind === 'sleep';
+    const close = () => {
+      clearInterval(webRing.timer); clearInterval(webRing.flash);
+      if (webRing.title) document.title = webRing.title;
+      try { webRing.note?.close(); } catch { /* gone */ }
+      shade.remove();
+      webRing.open = null;
+      const next = webRing.queue.shift();
+      if (next) webRingShow(next);
+    };
+    const btn = (cls, ico, text, fn) => h('button', { type: 'button', class: `wr-btn ${cls}`, onclick: () => { close(); fn?.(); } }, icon(ico), h('span', null, text));
+    const onIt = () => {
+      if (day) return;
+      const e = nextRun.items.find((x) => x.id === r.id);
+      if (e?.piCall) onyx.ackCall?.(r.id).then(() => refreshPomodoros()).catch(() => {}); // syncs: the PC makes no more calls about it
+      webRing.snoozed = webRing.snoozed.filter((s) => s.id !== r.id);
+      toast(`On it: "${r.title}". No more reminders about it.`);
+    };
+    const later = () => {
+      webRing.snoozed.push(OnyxWebRing.snooze(r));
+      toast(`Snoozed: "${r.title}" again in ${OnyxWebRing.SNOOZE_MIN} minutes`);
+    };
+    const ico = call ? 'phone' : r.kind === 'push' ? 'bell' : r.kind === 'wake' ? 'sun' : r.kind === 'sleep' ? 'moon' : 'clock';
+    const shade = h('div', { class: `wr-shade wr-${call ? 'call' : 'alarm'}`, role: 'alertdialog', 'aria-live': 'assertive', 'data-key': r.key },
+      h('div', { class: 'wr-card' },
+        h('div', { class: 'wr-ring' }, icon(ico)),
+        h('div', { class: 'wr-head' }, head),
+        h('div', { class: 'wr-title' }, r.title),
+        line ? h('div', { class: 'wr-line' }, line) : null,
+        h('div', { class: 'wr-clock' }, fmtTime(new Date())),
+        h('div', { class: 'wr-actions' },
+          day ? btn('wr-ok', 'check', 'Dismiss') : btn('wr-ok', 'check', call ? "I'm on it" : 'On it', onIt),
+          btn('wr-later', 'clock', `Snooze ${OnyxWebRing.SNOOZE_MIN} min`, later),
+        ),
+        h('div', { class: 'wr-small' }, 'Ringing in this tab. Onyx keeps ringing until you press a button.')));
+    document.body.append(shade);
+    webRing.open = r;
+    // Sound: a ring every few seconds until answered (the push a softer chime), the tab's title flashing.
+    const sound = () => (r.kind === 'push' ? chime('work') : ringOnceHere());
+    sound();
+    webRing.timer = setInterval(sound, r.kind === 'push' ? 6000 : 2600);
+    webRing.title = document.title;
+    let on = false;
+    webRing.flash = setInterval(() => { on = !on; document.title = on ? `🔔 ${r.title}` : webRing.title; }, 1000);
+    // A notification as well, where allowed: seen from another tab or window.
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        webRing.note = new Notification(`${head}: ${r.title}`, { body: line || 'Onyx', tag: r.key, requireInteraction: true });
+        webRing.note.onclick = () => { window.focus(); };
+      }
+    } catch { /* the screen is enough */ }
+    paintWebRingBanner();
+  }
+
+  /** The note in the web app: what rings here, and the one tap that lets the sound play. */
+  function paintWebRingBanner() {
+    if (!onyx.isWeb) return;
+    let bar = $('#wr-banner');
+    const ctx = chime.ctx;
+    const sound = !!ctx && ctx.state === 'running';
+    const notify = typeof Notification === 'undefined' || Notification.permission !== 'default';
+    // All set: the limits are still said once (until Got it), so it is known what this tab can and cannot do.
+    const told = (() => { try { return !!localStorage.getItem(WR_TOLD); } catch { return true; } })();
+    if (sound && notify && told) { bar?.remove(); return; }
+    if (!bar) {
+      bar = h('button', { type: 'button', id: 'wr-banner', class: 'wr-banner', title: 'Alarms and reminder calls ring in this tab while it is open' });
+      bar.onclick = async () => {
+        try { (chime.ctx || (chime.ctx = new AudioContext())).resume?.(); } catch { /* no sound */ }
+        try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') await Notification.requestPermission(); } catch { /* no notifications */ }
+        if (bar.dataset.limits) try { localStorage.setItem(WR_TOLD, '1'); } catch { /* shown again next time */ }
+        setTimeout(paintWebRingBanner, 300);
+      };
+      document.body.append(bar);
+    }
+    const limits = sound && notify;
+    bar.dataset.limits = limits ? '1' : '';
+    bar.replaceChildren(icon('bell'), h('span', null, limits ? 'Alarms and reminder calls ring here only while this tab stays open; a phone\'s browser may pause it in the background. Got it'
+      : sound ? 'Alarms ring while this tab is open. Tap to allow notifications too.' : 'Alarms ring while this tab is open: tap to enable sound'));
+  }
+
   // ---- the popup inside the app (the phone, and a window that cannot open its own)
   let overlayRing = null;
   function ringOnceHere() {
@@ -2354,7 +2460,8 @@
         note(659.25, burst, 0.36, 0.05);
       }
     } catch { /* no sound: the popup still shows */ }
-    try { navigator.vibrate?.([400, 150, 400]); } catch { /* no buzz */ }
+    // A browser refuses (and logs) a buzz before the first tap on the page: only asked once it can.
+    try { if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.([400, 150, 400]); } catch { /* no buzz */ }
   }
 
   /** The full-screen action card inside the app (the phone): Leaving now, Snooze, a 2-minute breakdown. */
@@ -16444,7 +16551,16 @@
     buildNews();
     pageUp();
     refreshPomodoros();
-    setInterval(() => { tickPomodoro(); tickNext(); tickPopups(); tickDue(); readRinging(); tickQuest(); }, 1000);
+    setInterval(() => { tickPomodoro(); tickNext(); tickPopups(); tickWebRing(); tickDue(); readRinging(); tickQuest(); }, 1000);
+    if (onyx.isWeb) {
+      // What rings here, and the tap the browser needs before it plays a sound (any tap on the page will do).
+      paintWebRingBanner();
+      const unlock = () => {
+        try { (chime.ctx || (chime.ctx = new AudioContext())).resume?.().then(paintWebRingBanner, () => {}); } catch { /* no sound */ }
+      };
+      document.addEventListener('pointerdown', unlock, { capture: true });
+      document.addEventListener('keydown', unlock, { capture: true });
+    }
     readRinging(true); // anything going off as the app opens: the Turn off bar, straight away
     setInterval(refreshPomodoros, 60000);
 

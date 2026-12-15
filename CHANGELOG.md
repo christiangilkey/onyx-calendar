@@ -2,9 +2,19 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
-## 1.160.0 · A city to walk around
+## 1.161.0 · Pictures, videos and links on boards
 
-_2026-12-08_
+_2026-12-15_
+
+- Boards: three new cards. A Web link card shows the page's name and address and opens it in your browser (Open ↗). A Picture card shows an image from this PC. A Video card plays a video from this PC, with its own player. Add them from the Add menu (pick a file, or paste an address), or drag files from Explorer onto the board.
+- Every card can be resized: drag its bottom-right corner. Onyx keeps the size. Pictures and videos keep their own shape as they grow.
+- Files are shown through Onyx's own onyx-media: link, which only reads pictures and videos, so a board can't open any other file on the PC.
+- For chats: six small MCP tools and the same as board:* commands on POST /app/rpc. board_ledger puts a whole list on a board in one call, laid out in rows, which is the easy way for a chat to show you things as a ledger. Answers are short, and a chat needs only docs/whiteboard-api.md, not the app's code.
+- A board that is open shows what a chat adds straight away.
+
+## 1.160.0 · - The game is now a real city to walk around. The camera follows your hero through the streets like an RPG overworld, so the people and buildings are bigger and more detailed. It's a rainy 1970s neo-noir town: neon signs, lit windows, steam from the manholes, cars, people on the sidewalks and staff at the doors. - You choose where your hero works. Click a place in the city (the Warehouses, the Sewers, the Mob Lairs, the Docks, the Subway Tunnels, Penthouse Row) to see who's there, whether your hero can win, and to send them. "Let them choose" sends them to the hardest place they can win. - Finishing tasks now pays: every prize brings energy (rarer prizes bring more), and each job costs one. Jobs pay cash. - Shops you can walk into: Mo's Pawn & Loan and Ace Guns & Ammo (switchblades, bats, pipes, revolvers, shotguns, a tommy gun), Kenji's Dojo (katanas, a nodachi), the Corner Gym and Sal's Tailor for training, the Starlite Diner for coffee (+2 energy), and The Low Tide bar for tips. Click a shop and your hero walks in and stands at the counter while you buy. - Strategy: every enemy has a weakness. Punks and thugs fold to blunt weapons, rats, dogs and hitmen to blades, and enforcers and bosses to guns. The right weapon hits a third harder. Each place says what it's weak to and whether you're carrying the right thing. - Fights happen inside: a warehouse, the sewer, the club, the pier and more, with gun flashes, shells and blade slashes. - Make the city bigger with the screen button at its bottom right. Your cash and energy sit at its top. - Your hero's sheet now lists the places, your weapons and how it all works.
+
+_2026-12-07_
 
 - You choose where your hero works. Click a place in the city (the Warehouses, the Sewers, the Mob Lairs, the Docks, the Subway Tunnels, Penthouse Row) to see who's there, whether your hero can win, and to send them. "Let them choose" sends them to the hardest place they can win.
 - Finishing tasks now pays: every prize brings energy (rarer prizes bring more), and each job costs one. Jobs pay cash.

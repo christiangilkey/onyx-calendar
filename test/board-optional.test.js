@@ -28,7 +28,7 @@ test('an optional step is kept with its length, its call and its place in the ca
   assert.equal('choice' in boards.clean(flow({ choice: 'maybe' })).nodes[1], false, 'only run, skip or drop');
   const step = boards.clean({ id: 'board/test1', title: 'T', nodes: [card('s', 'step', 0, { choice: 'run' })], links: [] }).nodes[0];
   assert.equal('choice' in step, false, 'a call is only an optional step\'s');
-  assert.deepEqual([...boards.KINDS], ['step', 'optional', 'decision', 'goal', 'note']);
+  assert.deepEqual([...boards.KINDS], ['step', 'optional', 'decision', 'goal', 'note', 'link', 'image', 'video']);
   assert.deepEqual([...boards.CHOICES], ['run', 'skip', 'drop']);
   // A board from before (no optional steps) comes back the same.
   const old = boards.clean({ id: 'board/test1', title: 'T', nodes: [card('s', 'step', 0, { minutes: 30 }), card('d', 'decision', 300)], links: [] });
@@ -95,7 +95,7 @@ test('the editor counts long details and says when the board cannot be saved', (
 
 test('an optional step on the board: its own look, Run / Skip / Drop on the card and in its panel', () => {
   assert.match(app, /const BOARD_KINDS = \['step', 'optional', 'decision', 'goal', 'note'\];/);
-  assert.match(app, /\.\.\.BOARD_KINDS\.map\(\(k\) => h\('button', \{ type: 'button', class: `wb-menu-row k-\$\{k\}`/, 'in the Add menu');
+  assert.match(app, /\.\.\.\[\.\.\.BOARD_KINDS, \.\.\.BOARD_SHOWN\]\.map\(\(k\) => h\('button', \{ type: 'button', class: `wb-menu-row k-\$\{k\}`/, 'in the Add menu');
   assert.match(js, /else if \(t\.closest\('\.wb-opt'\)\) \{ const w = t\.closest\('\.wb-opt'\); act = \{ \.\.\.base, type: 'tap', run: \(\) => decide\(w\.dataset\.node, w\.dataset\.choice\) \}; \}/);
   assert.match(js, /if \(n\.choice === choice\) delete n\.choice; else n\.choice = choice;/, 'tapped again: undecided');
   assert.match(app, /function optionalCall\(n, after\)/);

@@ -34,6 +34,12 @@ const listCalendars = () => hub.calendars().map((c) => ({
   shown: !store.data.settings.hidden[c.id], read_only: !c.writable,
 }));
 
+const BOARD_CARD = {
+  type: 'object',
+  description: 'A card: kind (step, optional, decision, goal, note, link, image, video; worked out from url/src when left out), title, notes, url, src, x, y, w, h.',
+  properties: { kind: { type: 'string' }, title: { type: 'string' }, notes: { type: 'string' }, url: { type: 'string' }, src: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, h: { type: 'number' }, after: { type: 'string' } },
+};
+
 const TIME = 'Local time, e.g. "2026-10-14T15:00", or with an offset.';
 
 const TOOLS = [
@@ -294,6 +300,53 @@ const TOOLS = [
       return { id: n.id, title: n.title, tags: n.tags };
     },
   },
+  // Whiteboards (board-api.js; docs/whiteboard-api.md). Short answers, no pretty-printing: a chat pays for every token.
+  {
+    name: 'board_list', compact: true,
+    description: 'The whiteboards: id, title, card count, last change.',
+    inputSchema: { type: 'object', properties: {} },
+    run: () => require('./board-api').list(),
+  },
+  {
+    name: 'board_read', compact: true,
+    description: 'One whiteboard, short: cards {id,kind,title,x,y,w?,h?,url?,src?,notes?} (notes cut at 160 chars unless full) and arrows [from,to,label?].',
+    inputSchema: { type: 'object', properties: { board: { type: 'string', description: 'Board id or title.' }, full: { type: 'boolean', description: 'Whole notes.' } }, required: ['board'] },
+    run: (a) => require('./board-api').read(a.board, !!a.full),
+  },
+  {
+    name: 'board_add', compact: true, write: true,
+    description: 'Put one card on a board, below what is there unless x,y are given. A url makes a clickable link card; src (full path to an image or video on this PC) shows it on the card. after: a card id to draw an arrow from.',
+    inputSchema: { type: 'object', properties: { board: { type: 'string' }, card: BOARD_CARD }, required: ['board', 'card'] },
+    run: (a) => require('./board-api').add(a.board, a.card),
+  },
+  {
+    name: 'board_update', compact: true, write: true,
+    description: 'Change one card: any of title, notes, x, y, w, h, url, src, kind, done, minutes, color.',
+    inputSchema: { type: 'object', properties: { board: { type: 'string' }, id: { type: 'string' }, patch: { type: 'object' } }, required: ['board', 'id', 'patch'] },
+    run: (a) => require('./board-api').update(a.board, a.id, a.patch),
+  },
+  {
+    name: 'board_remove', compact: true, write: true,
+    description: 'Take one card (and its arrows) off a board.',
+    inputSchema: { type: 'object', properties: { board: { type: 'string' }, id: { type: 'string' } }, required: ['board', 'id'] },
+    run: (a) => require('./board-api').remove(a.board, a.id),
+  },
+  {
+    name: 'board_ledger', compact: true, write: true,
+    description: 'Show a list of things on a board in one call, laid out in a grid below what is there (the board is made if no board has that title). Each item is a card: {title,notes}, {url}, or {src}. heading adds a goal card above; chain joins them with arrows in order.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        board: { type: 'string', description: 'Board id or title (a new title makes a board).' },
+        items: { type: 'array', items: BOARD_CARD },
+        heading: { type: 'string' },
+        columns: { type: 'integer', minimum: 1, maximum: 8 },
+        chain: { type: 'boolean' },
+      },
+      required: ['board', 'items'],
+    },
+    run: (a) => require('./board-api').ledger(a.board, a.items, { heading: a.heading, columns: a.columns, chain: a.chain }),
+  },
 ];
 
 let server = null;
@@ -313,7 +366,7 @@ async function rpc(msg) {
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: {} },
         serverInfo: { name: 'onyx-calendar', title: 'Onyx Calendar', version },
-        instructions: 'The user\'s master calendar: Google, Outlook and local time blocks merged, plus tasks. Times are in the user\'s local time zone.',
+        instructions: 'The user\'s master calendar: Google, Outlook and local time blocks merged, plus tasks. Times are in the user\'s local time zone. Whiteboards: board_* tools (board_ledger shows a list of notes, links, pictures and videos at once).',
       });
     }
     case 'ping':
@@ -326,7 +379,7 @@ async function rpc(msg) {
       try {
         const result = await tool.run(msg.params.arguments || {});
         if (tool.write) onChange();
-        return reply({ content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] });
+        return reply({ content: [{ type: 'text', text: JSON.stringify(result, null, tool.compact ? 0 : 2) }] });
       } catch (err) {
         return reply({ content: [{ type: 'text', text: err.message }], isError: true });
       }
@@ -359,7 +412,7 @@ function send(res, code, body, headers = {}) {
 
 // Commands the Android app may run (see api.js), set by main.js.
 let appApi = {};
-const READS = new Set(['ping', 'state', 'cravings', 'quest', 'native:feed', 'goal:plan', 'source:read', 'ai:breakdownPlan', 'events', 'tasks', 'refresh', 'emails', 'bugs:report', 'phone:starts', 'share:senders', 'share:pages', 'share:email', 'share:notion']);
+const READS = new Set(['ping', 'state', 'cravings', 'quest', 'native:feed', 'goal:plan', 'source:read', 'ai:breakdownPlan', 'events', 'tasks', 'refresh', 'emails', 'bugs:report', 'phone:starts', 'share:senders', 'share:pages', 'share:email', 'share:notion', 'board:list', 'board:read']);
 
 async function appRpc(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Use POST.' }, { Allow: 'POST' });

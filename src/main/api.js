@@ -179,6 +179,13 @@ const handlers = {
   // Boards: whiteboards for long workflows (boards.js); the app makes each board's id.
   boards: () => require('./boards').boards(),
   'board:save': (board) => require('./boards').save(board),
+  // The same boards for agents, a card at a time and in short answers (board-api.js, docs/whiteboard-api.md).
+  'board:list': () => require('./board-api').list(),
+  'board:read': (id, full) => require('./board-api').read(id, full),
+  'board:add': (id, card) => require('./board-api').add(id, card),
+  'board:update': (id, cardId, patch) => require('./board-api').update(id, cardId, patch),
+  'board:remove': (id, cardId) => require('./board-api').remove(id, cardId),
+  'board:ledger': (id, items, opts) => require('./board-api').ledger(id, items, opts),
   // The blocker's lists (blocklists.js): every one, one added or changed (its newest copy wins), one deleted.
   blockLists: () => require('./blocklists').lists(),
   'blockList:save': (list) => require('./blocklists').save(list),

@@ -13,7 +13,19 @@
     decision: { label: 'Decision', icon: '◆', w: 220, empty: 'What is the question?' },
     goal: { label: 'Goal', icon: '⚑', w: 200, empty: 'What is the goal?' },
     note: { label: 'Note', icon: '✎', w: 180, empty: 'A note' },
+    // What a chat (or you) puts up to look at: a web page to open, a picture or a video on this PC. They sit
+    // beside the route, never on it.
+    link: { label: 'Link', icon: '🔗', w: 240, empty: 'A web page' },
+    image: { label: 'Picture', icon: '🖼', w: 280, empty: 'A picture' },
+    video: { label: 'Video', icon: '▶', w: 360, empty: 'A video' },
   };
+  const SHOWN = new Set(['link', 'image', 'video']);
+  const MEDIA = new Set(['image', 'video']);
+  // Sizes a card can be dragged to (src/main/boards.js keeps the same bounds).
+  const SIZE = { w: [80, 1600], h: [40, 1600] };
+  /** The address a picture or a video on this PC is shown from (main.js: serveMedia). */
+  const mediaUrl = (file) => `onyx-media://file/${encodeURIComponent(String(file || ''))}`;
+  const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
   // An optional step, each time: run it (it is planned like a step), skip it this time, or drop it. Skipped or
   // dropped, the route still goes on through it to what comes after. Not picked yet: it waits for a call.
   const CHOICES = { run: 'Run it', skip: 'Skip this time', drop: 'Drop it' };
@@ -22,7 +34,7 @@
   const MAX_NOTES = 100000;
   const MIN = 60000;
   const NOTE_COLORS = ['#f7d774', '#9fe3a8', '#8fd3ff', '#f4a6c8', '#c9b8ff'];
-  const routed = (n) => n && n.kind !== 'note';
+  const routed = (n) => n && n.kind !== 'note' && !SHOWN.has(n.kind);
   const byPlace = (a, b) => (a.y - b.y) || (a.x - b.x);
 
   /** The ways out of each card, and which of them the route follows (at a decision: the branch picked). */
@@ -505,7 +517,7 @@
       return { x: (cx - r.left - cam.x) / cam.z, y: (cy - r.top - cam.y) / cam.z };
     };
     const node = (id) => board.nodes.find((n) => n.id === id);
-    const box = (n) => ({ x: n.x, y: n.y, w: sizes.get(n.id)?.w || n.w || KINDS[n.kind]?.w || 200, h: sizes.get(n.id)?.h || 70 });
+    const box = (n) => ({ x: n.x, y: n.y, w: sizes.get(n.id)?.w || n.w || KINDS[n.kind]?.w || 200, h: sizes.get(n.id)?.h || n.h || 70 });
     const changed = () => { board.updated = new Date().toISOString(); o.onChange?.(board); };
 
     function cardEl(n, r) {
@@ -518,13 +530,28 @@
       c.style.left = `${n.x}px`;
       c.style.top = `${n.y}px`;
       c.style.width = `${n.w || k.w}px`;
+      // A height of its own (dragged at the corner); a picture or a video keeps its shape, so only its width counts.
+      if (n.h && !MEDIA.has(n.kind)) c.style.minHeight = `${n.h}px`;
       if (n.kind === 'note') c.style.setProperty('--note', n.color || NOTE_COLORS[0]);
       c.setAttribute('role', 'group');
       c.setAttribute('aria-label', `${k.label}: ${n.title || k.empty}`);
       const doable = n.kind === 'step' || n.kind === 'optional';
       const state = n.done ? ' · done' : call === 'skip' ? ' · skipped' : call === 'drop' ? ' · dropped' : '';
       if (n.kind !== 'note') c.append(el('div', 'wb-kind', `${k.icon} ${k.label}${doable ? state : ''}`));
+      if (MEDIA.has(n.kind)) c.append(mediaEl(n));
       c.append(el('div', `wb-title${n.title ? '' : ' empty'}`, n.title || k.empty));
+      if (n.kind === 'link') {
+        const row = el('div', 'wb-url');
+        row.append(el('span', 'wb-host', hostOf(n.url) || n.url || 'No address yet'));
+        if (n.url) {
+          const go = el('button', 'wb-go', 'Open ↗');
+          go.type = 'button';
+          go.dataset.node = n.id;
+          go.title = `Open ${n.url}`;
+          row.append(go);
+        }
+        c.append(row);
+      }
       // A sticky note shows the start of what it says (all of it is in the panel): a long one stays a card.
       if (n.kind === 'note' && n.notes) c.append(el('div', 'wb-body', n.notes.length > 1200 ? `${n.notes.slice(0, 1200).trimEnd()}…` : n.notes));
       const meta = [];
@@ -578,7 +605,26 @@
       plus.title = n.kind === 'decision' ? 'Drag to a card to add a way it can go, or tap for a new one' : 'Drag to a card to join them, or tap for the next step';
       plus.setAttribute('aria-label', plus.title);
       c.append(plus);
+      // Its size: drag the corner (a picture or a video keeps its shape).
+      const grip = el('div', 'wb-resize');
+      grip.title = 'Drag to resize';
+      grip.setAttribute('aria-hidden', 'true');
+      c.append(grip);
       return c;
+    }
+
+    /** A picture or a video on this PC, on its card (played right there, with the usual controls). */
+    function mediaEl(n) {
+      const box = el('div', 'wb-media');
+      if (!n.src) { box.append(el('div', 'wb-media-none', n.kind === 'video' ? 'No video picked' : 'No picture picked')); return box; }
+      const m = document.createElement(n.kind === 'video' ? 'video' : 'img');
+      m.src = mediaUrl(n.src);
+      if (n.kind === 'video') { m.controls = true; m.preload = 'metadata'; } else { m.alt = n.title || ''; m.draggable = false; m.loading = 'lazy'; }
+      // Its real size known: the arrows go to where the card really ends.
+      m.addEventListener(n.kind === 'video' ? 'loadedmetadata' : 'load', () => { measure(); drawLines(); }, { once: true });
+      m.addEventListener('error', () => { box.replaceChildren(el('div', 'wb-media-none', 'Can\'t find this file')); measure(); drawLines(); }, { once: true });
+      box.append(m);
+      return box;
     }
 
     function measure() {
@@ -752,7 +798,15 @@
         e.preventDefault();
         return;
       }
-      if (t.closest('.wb-check') && card) { const id = card.dataset.id; act = { ...base, type: 'tap', run: () => { const n = node(id); if (!n) return; n.done = !n.done; changed(); draw(); } }; }
+      if (t.closest('video') && !e.shiftKey) return; // the player's own controls
+      if (t.closest('.wb-resize') && card) {
+        const n = node(card.dataset.id);
+        act = { ...base, type: 'resize', n, el: card, w0: card.offsetWidth, h0: card.offsetHeight };
+        e.preventDefault();
+        return;
+      }
+      if (t.closest('.wb-go') && card) { const id = card.dataset.id; act = { ...base, type: 'tap', run: () => { const n = node(id); if (n?.url) o.openUrl?.(n.url); } }; }
+      else if (t.closest('.wb-check') && card) { const id = card.dataset.id; act = { ...base, type: 'tap', run: () => { const n = node(id); if (!n) return; n.done = !n.done; changed(); draw(); } }; }
       else if (t.closest('.wb-way')) { const w = t.closest('.wb-way'); act = { ...base, type: 'tap', run: () => choose(w.dataset.node, w.dataset.link) }; }
       else if (t.closest('.wb-opt')) { const w = t.closest('.wb-opt'); act = { ...base, type: 'tap', run: () => decide(w.dataset.node, w.dataset.choice) }; }
       else if (t.closest('.wb-plus') && card) act = { ...base, type: 'link', from: card.dataset.id };
@@ -816,6 +870,16 @@
       }
       if (!act.moved) return;
       if (act.type === 'tap') { act = null; return; }
+      if (act.type === 'resize') {
+        const clamp = (v, [lo, hi]) => Math.max(lo, Math.min(hi, Math.round(v)));
+        const w = clamp(act.w0 + dx / cam.z, SIZE.w);
+        act.n.w = w;
+        act.el.style.width = `${w}px`;
+        if (!MEDIA.has(act.n.kind)) { const h = clamp(act.h0 + dy / cam.z, SIZE.h); act.n.h = h; act.el.style.minHeight = `${h}px`; }
+        measure();
+        drawLines();
+        return;
+      }
       if (act.type === 'pan') { cam.x = act.cx + dx; cam.y = act.cy + dy; apply(); }
       else if (act.type === 'band') {
         const r = space.getBoundingClientRect();
@@ -875,6 +939,7 @@
         return;
       }
       if (a.type === 'tap') { a.run(); return; }
+      if (a.type === 'resize') { if (a.moved) { changed(); draw(); } return; }
       if (a.type === 'band') {
         a.band.remove();
         multi.clear();
@@ -928,6 +993,7 @@
       if (act?.type === 'draw') act.live.remove();
       if (act?.type === 'erase' && strokesOf() !== act.before) { inkUndo.push(act.before); changed(); }
       if (act?.type === 'band') act.band.remove();
+      if (act?.type === 'resize' && act.moved) { changed(); draw(); }
       if (act?.type === 'card') { act.el.classList.remove('lifted'); space.classList.remove('snapping'); if (act.moved) { changed(); draw(); } }
       act = null;
       placeQuick();
@@ -935,10 +1001,21 @@
     addEventListener('pointermove', onMove);
     addEventListener('pointerup', onUp);
     addEventListener('pointercancel', onCancel);
+    // Pictures and videos dragged in from the PC: cards where they are let go.
+    space.addEventListener('dragover', (e) => {
+      if (!o.onDropFiles || !e.dataTransfer?.types?.includes('Files')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    });
+    space.addEventListener('drop', (e) => {
+      if (!o.onDropFiles || !e.dataTransfer?.files?.length) return;
+      e.preventDefault();
+      o.onDropFiles([...e.dataTransfer.files], toWorld(e.clientX, e.clientY));
+    });
     space.addEventListener('dblclick', (e) => {
       if (tool !== 'move') return;
       const card = e.target.closest('.wb-card');
-      if (card && !e.target.closest('.wb-plus, .wb-way, .wb-opt, .wb-check')) o.onOpen?.(node(card.dataset.id));
+      if (card && !e.target.closest('.wb-plus, .wb-way, .wb-opt, .wb-check, .wb-resize, .wb-go, video')) o.onOpen?.(node(card.dataset.id));
       else if (!card && !e.target.closest('.wb-label')) { const w = toWorld(e.clientX, e.clientY); add('step', { x: w.x - KINDS.step.w / 2, y: w.y - 30 }); o.onOpen?.(node(sel)); }
     });
     // The browser scrolls the board itself to show a card that takes the focus (a click, Tab) when it is partly out of
@@ -1048,7 +1125,7 @@
     return api;
   }
 
-  const api = { KINDS, CHOICES, MAX_NOTES, NOTE_COLORS, route, planSteps, optionalText, backToBack, branchName, linkPath, lengthText, newBoard, newId, fromList, rowsOf, mount, inkPath, simplifyInk, eraseInk, hsvToHex, hexToHsv, GRID, snap, inBand };
+  const api = { KINDS, SHOWN, MEDIA, mediaUrl, hostOf, CHOICES, MAX_NOTES, NOTE_COLORS, route, planSteps, optionalText, backToBack, branchName, linkPath, lengthText, newBoard, newId, fromList, rowsOf, mount, inkPath, simplifyInk, eraseInk, hsvToHex, hexToHsv, GRID, snap, inBand };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.OnyxBoards = api;
 })();

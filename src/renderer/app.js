@@ -14763,9 +14763,21 @@
     board.dirty = false;
     const b = board.cur;
     onyx.saveBoard(b).then((kept) => {
+      b.updated = kept.updated; // so reloadOpenBoard knows this save as its own
       const i = board.all.findIndex((x) => x.id === kept.id);
       if (i >= 0) board.all[i] = { ...board.all[i], updated: kept.updated, title: kept.title }; else board.all.unshift(kept);
     }).catch((err) => { board.dirty = true; fail(err); });
+  }
+
+  /** A chat put cards on the open board (board_add, board_ledger): shown at once, unless a change here is still being saved. */
+  async function reloadOpenBoard() {
+    if (!board.on || !board.cur || board.dirty) return;
+    let all;
+    try { all = await onyx.boards(); } catch { return; }
+    if (!board.on || board.dirty) return;
+    board.all = all;
+    const now = all.find((x) => x.id === board.cur?.id);
+    if (now && now.updated !== board.cur.updated) showBoard(now);
   }
 
   function showBoard(b) {
@@ -14799,6 +14811,8 @@
       onChange: boardChanged,
       onOpen: (n) => openBoardCard(n),
       onOpenLink: (l, rect) => openBoardLink(l, rect),
+      openUrl: (u) => onyx.open(u),
+      onDropFiles: (files, at) => { const paths = files.map((f) => onyx.pathOf?.(f)).filter(Boolean); if (paths.length) addBoardFiles(paths, at); },
       onDelete: (n) => deleteBoardCard(n),
       when: placedText,
       onCam: (c) => { clearTimeout(boardCamT); boardCamT = setTimeout(() => writeLocal(`onyx.boardCam.${board.cur?.id}`, c), 400); },
@@ -15045,6 +15059,31 @@
 
   // The kinds of card, in the order they are offered (the bar's buttons, the Add menu).
   const BOARD_KINDS = ['step', 'optional', 'decision', 'goal', 'note'];
+  // What can be put up to look at (never on the route): a web page, a picture or a video on this PC.
+  const BOARD_SHOWN = ['link', 'image', 'video'];
+  const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i, VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogv|mkv)$/i;
+  const fileName = (p) => String(p || '').split(/[\\/]/).pop();
+  /** Pictures or videos on this PC as cards, side by side from `at` (or the middle of the view). */
+  function addBoardFiles(paths, at = null) {
+    let x = at?.x, made = null;
+    for (const p of paths) {
+      const kind = IMAGE_EXT.test(p) ? 'image' : VIDEO_EXT.test(p) ? 'video' : null;
+      if (!kind) continue;
+      made = board.view.add(kind, x == null ? null : { x, y: at.y }, { src: p, title: fileName(p) });
+      if (x != null) x += OnyxBoards.KINDS[kind].w + 24;
+    }
+    if (!made) toast('Only pictures and videos can go on a board', 'png, jpg, gif, webp, mp4, webm, mov…');
+    return made;
+  }
+  /** A picture, a video (picked from this PC) or a web page, put on the board. */
+  async function addBoardShown(kind, at = null) {
+    if (kind === 'link') { const n = board.view.add('link', at); openBoardCard(n); return; }
+    if (!onyx.pickBoardMedia) { toast('Pictures and videos are added on the PC'); return; }
+    try {
+      const paths = await onyx.pickBoardMedia(kind);
+      if (paths?.length) addBoardFiles(paths, at);
+    } catch (err) { fail(err); }
+  }
   // A card that has a length and can go to the calendar: a step, or an optional step (once it is to be run).
   const doableCard = (n) => n?.kind === 'step' || n?.kind === 'optional';
 
@@ -15140,9 +15179,11 @@
   function openBoardAdd(anchor, at = null) {
     showPopover(anchor.getBoundingClientRect(), [h('div', { class: 'wb-menu' },
       h('h4', null, at ? 'Add here' : 'Add to the board'),
-      ...BOARD_KINDS.map((k) => h('button', { type: 'button', class: `wb-menu-row k-${k}`, onclick: () => {
+      ...[...BOARD_KINDS, ...BOARD_SHOWN].map((k) => h('button', { type: 'button', class: `wb-menu-row k-${k}`, onclick: () => {
         closePopover();
-        const n = board.view.add(k, at && { x: at.x - OnyxBoards.KINDS[k].w / 2, y: at.y - 30 });
+        const spot = at && { x: at.x - OnyxBoards.KINDS[k].w / 2, y: at.y - 30 };
+        if (BOARD_SHOWN.includes(k)) { addBoardShown(k, spot); return; }
+        const n = board.view.add(k, spot);
         openBoardCard(n);
       } },
         h('span', { class: 'wb-add-ico', 'aria-hidden': 'true' }, OnyxBoards.KINDS[k].icon),
@@ -15152,6 +15193,9 @@
           decision: 'A question with more than one way to go',
           goal: 'Where it is all heading, or a milestone',
           note: 'A sticky note, never planned',
+          link: 'A web page to open, with its name',
+          image: 'A picture on this PC',
+          video: 'A video on this PC, played on the board',
         }[k]))))) ]);
   }
 
@@ -15284,6 +15328,8 @@
     if (n.done) chips.push(h('span', { class: 'wb-p-chip ok' }, icon('check'), n.kind === 'goal' ? 'Reached' : 'Done'));
     const body = [h('h3', { class: `wb-p-title${n.title ? '' : ' empty'}` }, n.title || k.empty)];
     if (n.placed) body.push(h('p', { class: 'wb-placed' }, icon('calendar'), `In your calendar: ${placedText(n.placed)}`));
+    if (n.kind === 'link' && n.url) body.push(h('div', { class: 'wb-p-links' }, h('button', { type: 'button', class: 'btn primary link-open', title: n.url, onclick: () => onyx.open(n.url) }, icon('link'), `Open ${hostOf(n.url)}`)));
+    if ((n.kind === 'image' || n.kind === 'video') && n.src) body.push(h('p', { class: 'wb-p-file', title: n.src }, fileName(n.src)));
     if (n.kind === 'optional') body.push(optionalCall(n, () => { boardChanged(); board.view.draw(); }));
     if (n.kind === 'decision') {
       const outs = b.links.filter((l) => l.from === n.id);
@@ -15319,11 +15365,29 @@
       const title = h('textarea', { class: 'wb-p-name', rows: 1, maxLength: 300, placeholder: k.empty, spellcheck: true, value: n.title, 'aria-label': 'Name',
         oninput: (e) => { n.title = e.target.value.replace(/\n+/g, ' '); grow(e.target); redraw(); },
         onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); notes.focus(); } } });
-      const kinds = h('div', { class: 'le-kinds', role: 'radiogroup', 'aria-label': 'What it is' }, Object.entries(OnyxBoards.KINDS).map(([key, v]) => h('button', {
+      const shown = BOARD_SHOWN.includes(n.kind);
+      const kinds = shown ? null : h('div', { class: 'le-kinds', role: 'radiogroup', 'aria-label': 'What it is' }, Object.entries(OnyxBoards.KINDS).filter(([key]) => !BOARD_SHOWN.includes(key)).map(([key, v]) => h('button', {
         type: 'button', role: 'radio', 'aria-checked': String(n.kind === key), class: `le-kind${n.kind === key ? ' on' : ''}`,
         onclick: () => { if (n.kind === key) return; n.kind = key; if (doableCard(n) && !n.minutes) n.minutes = 30; if (key === 'note' && !n.color) n.color = OnyxBoards.NOTE_COLORS[0]; redraw(); draw(); },
       }, `${v.icon} ${v.label}`)));
-      const parts = [kinds, title];
+      const parts = [kinds, title].filter(Boolean);
+      if (n.kind === 'link') {
+        const url = h('input', { type: 'url', class: 'wb-url-in', value: n.url || '', placeholder: 'https://…', maxLength: 2000, spellcheck: false, 'aria-label': 'Web address',
+          oninput: (e) => {
+            const v = e.target.value.trim(), ok = /^https?:\/\/\S+$/i.test(v);
+            e.target.classList.toggle('bad', !!v && !ok);
+            if (ok || !v) { if (v) n.url = v; else delete n.url; redraw(); }
+          } });
+        parts.push(h('label', { class: 'wb-field col' }, h('span', null, 'Web address'), url));
+        if (!n.url) setTimeout(() => url.focus(), 40);
+      }
+      if (n.kind === 'image' || n.kind === 'video') {
+        parts.push(h('div', { class: 'wb-field col' }, h('span', null, n.kind === 'video' ? 'The video' : 'The picture'),
+          h('div', { class: 'wb-file-row' }, h('small', { class: 'wb-p-file', title: n.src || '' }, n.src ? fileName(n.src) : 'None picked'),
+            onyx.pickBoardMedia && h('button', { type: 'button', class: 'btn', onclick: async () => {
+              try { const [p] = (await onyx.pickBoardMedia(n.kind)) || []; if (p) { n.src = p; if (!n.title) n.title = fileName(p); redraw(); draw(); } } catch (err) { fail(err); }
+            } }, 'Pick another'))));
+      }
       if (n.kind === 'optional') parts.push(optionalCall(n, () => { redraw(); draw(); }));
       if (doableCard(n)) {
         const custom = h('input', { type: 'number', min: 5, max: 720, step: 5, value: n.minutes || 30, class: 'wb-mins', 'aria-label': 'Minutes',
@@ -15370,7 +15434,7 @@
         oninput: (e) => { n.notes = e.target.value; counted(); redraw(); } });
       counted();
       parts.push(h('label', { class: 'wb-field wb-notes-f' }, h('span', null, n.kind === 'note' ? 'The note' : 'Details'), notes, count));
-      parts.push(h('label', { class: 'wb-done' }, toggle(!!n.done, (v) => { n.done = v; redraw(); }), h('span', null, n.kind === 'goal' ? 'Reached' : 'Done')));
+      if (!shown) parts.push(h('label', { class: 'wb-done' }, toggle(!!n.done, (v) => { n.done = v; redraw(); }), h('span', null, n.kind === 'goal' ? 'Reached' : 'Done')));
       if (n.placed) parts.push(h('p', { class: 'wb-placed' }, `In your calendar: ${placedText(n.placed)}`));
       const foot = h('div', { class: 'pop-actions' },
         h('button', { type: 'button', class: 'btn ghost danger', onclick: () => { hideCardPanel(); deleteBoardCard(n); } }, icon('trash'), 'Delete'),
@@ -16445,6 +16509,7 @@
       } catch { /* offline: keep what is shown */ }
       refetch();
       loadTasks();
+      reloadOpenBoard();
     });
     // Another app's tasks were placed right away (magic_add, "Place them right away"): one undo takes them all out.
     onyx.onMagicPlaced?.((d) => {

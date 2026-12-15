@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, screen, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, net, protocol, screen, session, shell } = require('electron');
 const fs = require('fs');
 const { spawn } = require('child_process');
 const path = require('path');
@@ -24,6 +24,10 @@ const SMOKE_SHOT = process.env.ONYX_SMOKE; // test runs: save a screenshot here,
 let win = null;
 let tray = null;
 let quitting = false;
+
+// Pictures and videos on whiteboards are files on this PC, shown through onyx-media:// (serveMedia), never file://,
+// so the window's CSP stays as tight as it is. Registered before the app is ready, as Electron asks.
+protocol.registerSchemesAsPrivileged([{ scheme: 'onyx-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }]);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -285,6 +289,7 @@ async function boot() {
   store.load();
   Menu.setApplicationMenu(null);
   allowYouTubeEmbeds();
+  serveMedia();
   registerIpc();
   api.onSettingsChanged(async (before, now) => {
     if (now.launchAtLogin !== before.launchAtLogin && app.isPackaged) {
@@ -523,6 +528,17 @@ const HANDLERS = {
     return res.canceled ? [] : library.addLocalPins(res.filePaths, tags);
   },
   'files:add': (paths, tags) => library.addLocalPins(paths, tags),
+  // A picture or a video for a whiteboard card: its path (the card shows it through onyx-media://).
+  'board:pickMedia': async (kind) => {
+    const { IMAGE_EXT, VIDEO_EXT } = require('./boards');
+    const exts = [...(kind === 'video' ? VIDEO_EXT : kind === 'image' ? IMAGE_EXT : [...IMAGE_EXT, ...VIDEO_EXT])];
+    const res = await dialog.showOpenDialog(win, {
+      title: kind === 'video' ? 'Put a video on the board' : kind === 'image' ? 'Put a picture on the board' : 'Put a picture or a video on the board',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: kind === 'video' ? 'Videos' : kind === 'image' ? 'Pictures' : 'Pictures and videos', extensions: exts }],
+    });
+    return res.canceled ? [] : res.filePaths;
+  },
   'files:open': (id, reveal) => library.openLocal(id, !!reveal),
   // The on-screen popup (only the PC has windows to pop up; the phone shows it in the app).
   'alert:show': (a) => showAlert(a),
@@ -548,6 +564,21 @@ const HANDLERS = {
   'tamkeen:watch': (id, seconds) => watchInTamkeen(id, seconds),
   'tamkeen:embed': (id, seconds) => tamkeenEmbed(id, seconds),
 };
+
+/**
+ * onyx-media://file/<the file's path, URL-encoded>: a picture or a video on this PC, for a whiteboard card. Only
+ * files with a picture's or a video's ending are served, so the window can't read anything else through it.
+ */
+function serveMedia() {
+  const { mediaPath } = require('./boards');
+  protocol.handle('onyx-media', (req) => {
+    let file = '';
+    try { file = decodeURIComponent(new URL(req.url).pathname.replace(/^\/+/, '')); } catch { /* not a path */ }
+    const ok = mediaPath(file, 'image') || mediaPath(file, 'video');
+    if (!ok || !fs.existsSync(ok)) return new Response('Not found', { status: 404 });
+    return net.fetch(require('url').pathToFileURL(ok).href, { headers: req.headers });
+  });
+}
 
 function registerIpc() {
   for (const [name, fn] of Object.entries(HANDLERS)) {

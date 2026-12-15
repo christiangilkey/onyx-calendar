@@ -8,7 +8,23 @@
 const store = require('./store');
 
 // An optional step is a step you might do: each time, you run it, skip it this time, or drop it (`choice`).
-const KINDS = new Set(['step', 'optional', 'decision', 'goal', 'note']);
+// A link is a web page (opened in the browser); an image and a video show a file on this PC on the card itself.
+const KINDS = new Set(['step', 'optional', 'decision', 'goal', 'note', 'link', 'image', 'video']);
+const MEDIA = new Set(['image', 'video']);
+const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'svg']);
+const VIDEO_EXT = new Set(['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv']);
+const ext = (p) => (String(p).match(/\.([A-Za-z0-9]{1,5})$/) || [])[1]?.toLowerCase() || '';
+/** A web address worth keeping on a link card: http or https only. */
+function webUrl(v) {
+  const s = String(v ?? '').trim().slice(0, 2000);
+  try { const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
+}
+/** A file on this PC worth showing on an image or video card: an absolute path with a picture or video ending. */
+function mediaPath(v, kind) {
+  const s = String(v ?? '').trim().slice(0, 1000);
+  if (!/^(?:[A-Za-z]:[\\/]|\/|\\\\)/.test(s) || /[\0\r\n]/.test(s)) return '';
+  return (kind === 'video' ? VIDEO_EXT : IMAGE_EXT).has(ext(s)) ? s : '';
+}
 const CHOICES = new Set(['run', 'skip', 'drop']);
 const MAX_BOARDS = 200, MAX_NODES = 500, MAX_LINKS = 1000;
 // A card's details: room for a long how-to. A save with more than this is refused (see save), never cut.
@@ -35,7 +51,11 @@ function clean(b) {
     const kind = KINDS.has(n.kind) ? n.kind : 'step';
     const out = { id: n.id, kind, x: num(n.x, -1e6, 1e6), y: num(n.y, -1e6, 1e6), title: text(n.title, MAX_TITLE), notes: text(n.notes, MAX_NOTES) };
     const doable = kind === 'step' || kind === 'optional'; // has a length, and can go to the calendar
-    if (n.w) out.w = num(n.w, 120, 600, 200);
+    // Every card can be resized (its corner): a width, and a height once it was set by hand.
+    if (n.w) out.w = num(n.w, 80, 1600, 200);
+    if (n.h) out.h = num(n.h, 40, 1600, 120);
+    if (kind === 'link') { const u = webUrl(n.url); if (u) out.url = u; }
+    if (MEDIA.has(kind)) { const p = mediaPath(n.src, kind); if (p) out.src = p; }
     if (doable) out.minutes = num(n.minutes, 0, 12 * 60, 30);
     if (n.done) out.done = true; // every card can be ticked off (its box at the top right)
     if (kind === 'note' && COLOR.test(String(n.color || ''))) out.color = n.color;
@@ -115,4 +135,4 @@ function remove(id) {
   return { ok: true };
 }
 
-module.exports = { boards, save, remove, clean, cleanStrokes, KINDS, CHOICES, MAX_NODES, MAX_LINKS, MAX_STROKES, MAX_INK_PTS, MAX_NOTES, MAX_TITLE };
+module.exports = { boards, save, remove, clean, cleanStrokes, webUrl, mediaPath, ext, KINDS, MEDIA, IMAGE_EXT, VIDEO_EXT, CHOICES, MAX_NODES, MAX_LINKS, MAX_STROKES, MAX_INK_PTS, MAX_NOTES, MAX_TITLE };

@@ -245,6 +245,7 @@ From Docker on the same PC use `http://host.docker.internal:4747/mcp`. The first
 | `focus_status` | Whether a Hyperfocus session is running, what on and until when (so an assistant can hold its messages) |
 | `focus_history` | Past Hyperfocus sessions with their ratings, and the hours you focus best |
 | `start_focus` | Open the Hyperfocus setup on the PC for a task, filled in; you press Start there |
+| `board_list`, `board_read`, `board_add`, `board_update`, `board_remove`, `board_ledger` | Whiteboards: read one short, put notes, web links, pictures and videos on it, or lay out a whole list at once ([docs/whiteboard-api.md](docs/whiteboard-api.md)) |
 
 `magic_add` takes `{ date: "YYYY-MM-DD", items: [{ title, minutes?, notes?, tags?, preferred?, not_before?, not_after?, id? }], source?: "food-planner" }`, at most 30 items per call (one call per day, up to 20 calls a minute). `minutes` is the length (5-240; left out, it is estimated from the title); `preferred` is the time the sender planned it for (`"HH:MM"`, placed as near to it as the day allows, even outside Magic add's hours); `not_before` and `not_after` are hard limits (`not_after` is when it must be finished); `id` makes a second send of the same thing update or keep the first instead of adding another. What happens next is the user's choice, under **Tasks from other apps** in Magic add (behind the hours button, **Change**):
 

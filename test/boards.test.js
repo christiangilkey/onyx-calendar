@@ -134,7 +134,7 @@ test('a card picked shows its quick options; holding a card lifts it, holding em
   const q = app.slice(app.indexOf('function boardQuick('), app.indexOf('function openBoardAdd('));
   for (const label of ["'Edit'", "'Add a way' : 'Next'", "'Add to calendar'", "'Copy'", "'Delete'", "'Colour'"]) assert.ok(q.includes(label), label);
   assert.match(q, /n\.done = !n\.done;/);
-  assert.match(app, /const n = board\.view\.add\(k, at && \{ x: at\.x - OnyxBoards\.KINDS\[k\]\.w \/ 2, y: at\.y - 30 \}\);/, 'placed where it was asked for');
+  assert.match(app, /const spot = at && \{ x: at\.x - OnyxBoards\.KINDS\[k\]\.w \/ 2, y: at\.y - 30 \};[\s\S]{0,140}const n = board\.view\.add\(k, spot\);/, 'placed where it was asked for');
 });
 
 test('a step picked goes into the calendar on its own: Add to calendar, first among its options', () => {

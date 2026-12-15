@@ -54,12 +54,12 @@ test('the list stays on the PC: sync does not share it', () => {
   assert.ok(!/boardMediaPicked/.test(sync));
 });
 
-function get(port, url, token) {
+function get(port, url, token, extra = {}) {
   return new Promise((resolve, reject) => {
-    const req = http.get({ host: '127.0.0.1', port, path: url, headers: token ? { Authorization: `Bearer ${token}` } : {} }, (res) => {
+    const req = http.get({ host: '127.0.0.1', port, path: url, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra } }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
-      res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'], body: Buffer.concat(chunks) }));
+      res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'], headers: res.headers, body: Buffer.concat(chunks) }));
     });
     req.on('error', reject);
   });
@@ -81,6 +81,23 @@ test('GET /app/media needs the pairing key and sends only picked files', async (
   assert.equal(ok.type, 'image/png');
   assert.deepEqual(ok.body, fs.readFileSync(pic));
   assert.equal((await get(port, at(other), store.data.secrets.mcpToken)).status, 403);
+  // A video seeks by asking for part of the file: 206 with exactly those bytes (1.162.2).
+  media.allow([clip]);
+  const whole = fs.readFileSync(clip);
+  const full = await get(port, at(clip), store.data.secrets.mcpToken);
+  assert.equal(full.status, 200);
+  assert.equal(full.headers['accept-ranges'], 'bytes');
+  const part = await get(port, at(clip), store.data.secrets.mcpToken, { Range: 'bytes=2-5' });
+  assert.equal(part.status, 206);
+  assert.equal(part.headers['content-range'], `bytes 2-5/${whole.length}`);
+  assert.equal(part.headers['content-length'], '4');
+  assert.deepEqual(part.body, whole.subarray(2, 6));
+  const tail = await get(port, at(clip), store.data.secrets.mcpToken, { Range: 'bytes=6-' });
+  assert.equal(tail.status, 206);
+  assert.deepEqual(tail.body, whole.subarray(6));
+  const past = await get(port, at(clip), store.data.secrets.mcpToken, { Range: `bytes=${whole.length}-` });
+  assert.equal(past.status, 416);
+  assert.equal(past.headers['content-range'], `bytes */${whole.length}`);
 });
 
 test('the board shows a phone card from the PC, or its file name when it cannot', () => {

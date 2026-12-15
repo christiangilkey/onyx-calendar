@@ -472,8 +472,11 @@ function appMedia(req, res, src) {
   if (req.method !== 'GET') return send(res, 405, { error: 'Use GET.' }, { Allow: 'GET' });
   const found = require('./board-media').lookup(src || '');
   if (found.status !== 200) return send(res, found.status, { ok: false, error: found.error });
-  res.writeHead(200, { ...CORS, 'Content-Type': found.mime, 'Content-Length': found.size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-  const stream = fs.createReadStream(found.file);
+  // A part of the file when asked for one (Range), so a player streaming it can seek (media-range.js).
+  const p = require('./media-range').plan(found.size, req.headers.range, found.mime);
+  res.writeHead(p.status, { ...CORS, ...p.headers, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  if (p.status === 416 || p.end < p.start) return res.end();
+  const stream = fs.createReadStream(found.file, { start: p.start, end: p.end });
   stream.on('error', () => res.destroy());
   stream.pipe(res);
 }

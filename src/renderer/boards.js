@@ -783,6 +783,8 @@
     space.addEventListener('pointerdown', (e) => {
       if (e.button > 0) return;
       if (e.target.closest('.wb-quick')) return; // its own buttons
+      // A video's own player (play, the seek bar, volume): left to it, and not counted as a finger for a pinch.
+      if (tool === 'move' && e.target.closest('video') && !e.shiftKey) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2) {
         const p = pinchInfo();
@@ -815,7 +817,6 @@
         e.preventDefault();
         return;
       }
-      if (t.closest('video') && !e.shiftKey) return; // the player's own controls
       if (t.closest('.wb-resize') && card) {
         const n = node(card.dataset.id);
         act = { ...base, type: 'resize', n, el: card, w0: card.offsetWidth, h0: card.offsetHeight };

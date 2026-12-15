@@ -2,6 +2,15 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
+  "version": "1.162.2",
+  "date": "2026-12-15",
+  "title": "Whiteboard videos: seeking works",
+  "items": [
+   "You can drag through a video on a whiteboard, or click further along its bar, and it jumps there. Before, it only played from the start.",
+   "Pressing a video's own buttons no longer moves its card or counts as a second finger."
+  ]
+ },
+ {
   "version": "1.162.1",
   "date": "2026-12-15",
   "title": "Whiteboard pictures and videos on the phone, fixed",

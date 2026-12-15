@@ -2,6 +2,13 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.162.2 · Whiteboard videos: seeking works
+
+_2026-12-15_
+
+- You can drag through a video on a whiteboard, or click further along its bar, and it jumps there. Before, it only played from the start.
+- Pressing a video's own buttons no longer moves its card or counts as a second finger.
+
 ## 1.162.1 · Whiteboard pictures and videos on the phone, fixed
 
 _2026-12-15_

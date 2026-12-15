@@ -578,8 +578,17 @@ function serveMedia() {
     let file = '';
     try { file = decodeURIComponent(new URL(req.url).pathname.replace(/^\/+/, '')); } catch { /* not a path */ }
     const ok = mediaPath(file, 'image') || mediaPath(file, 'video');
-    if (!ok || !fs.existsSync(ok)) return new Response('Not found', { status: 404 });
-    return net.fetch(require('url').pathToFileURL(ok).href, { headers: req.headers });
+    let st = null;
+    try { st = ok && fs.statSync(ok); } catch { /* gone */ }
+    if (!st?.isFile()) return new Response('Not found', { status: 404 });
+    // Answered here, not with net.fetch of the file: that answers a Range with 200 and no Content-Range,
+    // so a video couldn't seek (media-range.js).
+    const mime = require('./board-media').MIME[require('./boards').ext(ok)];
+    const p = require('./media-range').plan(st.size, req.headers.get('range'), mime);
+    const body = p.status !== 416 && p.end >= p.start
+      ? require('stream').Readable.toWeb(fs.createReadStream(ok, { start: p.start, end: p.end }))
+      : null;
+    return new Response(body, { status: p.status, headers: p.headers });
   });
 }
 

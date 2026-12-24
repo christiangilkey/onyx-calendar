@@ -15,6 +15,8 @@ const DEFAULTS = {
     eyeBreaks: { on: true, every: 20, long: 60 },
     // Wake-up and bedtime alarms (dayalarms.js): the phone rings them over the lock screen; each opens the review.
     dayAlarms: { wake: { on: false, at: '06:00' }, sleep: { on: false, at: '23:00' } },
+    // The coach (coach.js): off until turned on. tone: 'clean' | 'rough'; calls: may ring the phone for critical blocks; speak: credit aloud.
+    coach: { on: false, name: 'Sarge', tone: 'clean', calls: true, speak: false },
     dayLines: true,      // and their lines across the calendar (1.150.0)
     defaultCalendar: '', // where new time blocks are saved
     // checkEvery: how often the Pi looks (its cron), so a call asked for at 2:15 comes at the last look before
@@ -54,6 +56,11 @@ const DEFAULTS = {
   blockLinks: {},        // event id (a repeat's: the series') -> [{ url, title, source, kind, icon }]: a website, Drive file or Notion page it is about (hub.js)
   blockTasks: {},        // event id (a repeat's: the series') -> [{ id, text }]: what to get done within the block (hub.js)
   awareEvents: {},       // event id (a repeat's: the series') -> true: just to keep in mind (no tick, never "next")
+  criticalBlocks: {},    // event id (a repeat's: the series') or task id -> true: the coach may ring the phone if it is missed
+  coachLog: {},          // what the coach said, and how far it went (coach-rules.js)
+  coachReplies: {},      // and what was answered, and when the work was picked up again
+  coachState: {},        // { snoozeUntil, roughUntil, level, since, askedAt }
+  coachLocal: {},        // { moves }: this PC's own look at what was put off; never synced
   eventColors: {},       // event id (a repeat's: the series') -> '#rrggbb': a colour of its own, in place of its calendar's
   opsDone: {},           // a change sent by a phone (its outbox id) -> { at, value }: made once, even if sent again (mcp.js)
   bugReports: [],        // bugs in Onyx itself, the PC's and the app's, with where they happened (bugs.js): kept to be fixed

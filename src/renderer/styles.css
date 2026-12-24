@@ -4537,3 +4537,9 @@ body.has-quest.mobile:has(#quest.big:not(.small)) #toasts { bottom: calc(84px + 
   display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 24px); padding: 9px 16px; border-radius: 99px;
   border: 1px solid #5a4a12; background: #f5b83d; color: #1a1206; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 30px rgba(0, 0, 0, .5); }
 .wr-banner .ico { width: 16px; height: 16px; flex: none; }
+
+/* Settings → Coach (1.164.0): the numbers that say whether it helps. */
+.coach-stats { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 4px 0 8px; }
+.coach-stat b { display: block; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.coach-stat small { color: var(--muted); font-size: 12px; }
+.coach-off { opacity: .6; }

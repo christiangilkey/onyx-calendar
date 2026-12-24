@@ -106,7 +106,7 @@ const handlers = {
   'event:delete': (id, opts) => hub.deleteEvent(id, opts || {}),
   'event:call': async (event, on, before, mode) => ({ piCall: await hub.setPiCall(event, !!on, before, mode), callBefore: store.data.piLinks[event.id]?.before ?? null }),
   'event:leaveby': (id, minutes) => hub.setLeaveBy(id, minutes),
-  'event:ack': (id) => hub.ackPiCall(id),
+  'event:ack': (id) => (String(id).startsWith('coach/') ? require('./coach').answer(String(id).slice(6), 'onit') : hub.ackPiCall(id)),
   'event:done': (id, done) => hub.setEventDone(id, !!done),
   tasks: (force) => hub.getTasks({ force: !!force }),
   'task:create': (data) => hub.createTask(data),
@@ -157,6 +157,7 @@ const handlers = {
   'blockTasks:tick': (id, taskId, done) => hub.tickBlockTask(id, taskId, done),
   'eventColor:set': (key, color) => hub.setEventColor(key, color),
   'aware:set': (key, on) => hub.setAware(key, !!on),
+  'critical:set': (key, on) => hub.setCritical(key, !!on),
   'bugs:report': (list) => require('./bugs').fromApp(list),
   'phone:starts': (list, appVersion) => require('./bugs').startsFromPhone(list, appVersion),
   'tag:color': withState((tag, color) => hub.setTagColor(tag, color)),
@@ -288,7 +289,7 @@ const PC_ONLY = new Set(['pairing', 'desktops', 'desktops:invite', 'desktops:can
 const remote = Object.fromEntries(Object.entries(handlers).filter(([name]) => !PC_ONLY.has(name)));
 remote.events = async (start, end, force) => {
   const res = await handlers.events(start, end, force);
-  const extra = require('./focus').phoneItems(start, end);
+  const extra = [...require('./focus').phoneItems(start, end), ...require('./coach').phoneItems(start, end)];
   return extra.length ? { ...res, events: [...res.events, ...extra] } : res;
 };
 remote.settings = (patch) => changeSettings(Object.fromEntries(Object.entries(patch || {}).filter(([k]) => PHONE_SETTINGS.includes(k))));

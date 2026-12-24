@@ -196,4 +196,4 @@ function start(h) {
   timer.unref?.();
 }
 
-module.exports = { METHODS, method, sendsHere, info, setTwilioToken, test, send, wasAnswered, tick, start };
+module.exports = { METHODS, method, sendsHere, info, setTwilioToken, test, send, push, wasAnswered, tick, start };

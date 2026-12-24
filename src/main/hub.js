@@ -178,6 +178,15 @@ function setAware(key, on) {
   return !!store.data.awareEvents[key];
 }
 
+/** Marks a block (a repeat: every day of it) or a task as critical: the coach may ring the phone about it (coach.js). */
+function setCritical(key, on) {
+  if (!key) throw new Error('Nothing to mark.');
+  store.data.criticalBlocks ??= {};
+  if (on) store.data.criticalBlocks[key] = true; else delete store.data.criticalBlocks[key];
+  store.save();
+  return !!store.data.criticalBlocks[key];
+}
+
 // ---- what a block links to: a website, a Drive file or a Notion page, opened from the bubble by it
 const MAX_BLOCK_LINKS = 6;
 const LINK_SOURCES = ['web', 'drive', 'notion'];
@@ -484,6 +493,8 @@ async function getEvents(start, end, { includeHidden = false, force = false } = 
       ...(e.kind === 'event' && store.data.eventColors[keyOf(e)] ? { color: store.data.eventColors[keyOf(e)], calColor: e.color, ownColor: true } : {}),
       // Just to keep in mind (setAware): drawn, but never ticked and never the next thing.
       ...(e.kind === 'event' && store.data.awareEvents?.[keyOf(e)] ? { aware: true } : {}),
+      // The coach may ring the phone if it is missed (setCritical).
+      ...(store.data.criticalBlocks?.[keyOf(e)] ? { critical: true } : {}),
       // A calendar entry or block ticked off, like a task (kept in Onyx: each day of a repeat on its own).
       ...(e.kind === 'event' ? { done: !!store.data.doneEvents?.[e.id] } : {}),
     }))
@@ -680,6 +691,7 @@ async function updateEvent(id, patch) {
     if (store.data.blockTicks[id]) store.data.blockTicks[created.id] = store.data.blockTicks[id];
     if (store.data.eventColors[id]) store.data.eventColors[created.id] = store.data.eventColors[id]; // and its colour
     if (store.data.awareEvents?.[id]) store.data.awareEvents[created.id] = true; // and "just to keep in mind"
+    if (store.data.criticalBlocks?.[id]) store.data.criticalBlocks[created.id] = true;
     await deleteEvent(id);
     return { ...created, pomodoro: pomodoroOf(created.id) };
   }
@@ -746,6 +758,7 @@ async function deleteEvent(id, { scope = 'all', seriesId = null } = {}) {
   delete store.data.blockTicks[id];
   delete store.data.eventColors[id];
   if (store.data.awareEvents) delete store.data.awareEvents[id];
+  if (store.data.criticalBlocks) delete store.data.criticalBlocks[id];
   await setPiCall({ id }, false).catch((err) => console.error('onyx: could not remove the Pi reminder:', err.message));
 }
 
@@ -792,6 +805,7 @@ function unifyTask(cal, t, mirrors) {
     // On the backburner: no date, kept for later. A date (however it came) takes it off.
     backburner: !date && !!store.data.backburner?.[id],
     goal: goalOfTask(id), repeat: store.data.repeats[id]?.rule || null, madeHere: store.data.madeHere[id] || null,
+    ...(store.data.criticalBlocks?.[id] ? { critical: true } : {}),
     pomodoro: pomodoroOf(id), minutes: store.data.taskMinutes?.[id] || null, leaveBy: leaveByOf(id),
     from: store.data.inboxItems?.[id]?.from || null, // the app that handed it over (Tamkeen, MCP), when it did
   };
@@ -1168,6 +1182,7 @@ async function deleteTask(id) {
   if (store.data.repeats[id]) delete store.data.repeats[id];
   delete store.data.pomodoro[id];
   delete store.data.taskMinutes?.[id];
+  delete store.data.criticalBlocks?.[id];
   delete store.data.leaveBy?.[id];
   delete store.data.bridges?.[id];
   inbox.forget(id);
@@ -1522,7 +1537,7 @@ function removeLocalCalendar(id) {
 module.exports = {
   keepEvents, keptEvents, keepFresh,
   calendars, refreshCalendars, invalidate, getEvents, setBackburner, setEventDone, createEvent, updateEvent, deleteEvent, setLeaveBy, ackPiCall, piAlerts,
-  getTasks, archivedTasks, fetchTask, createTask, updateTask, moveTask, resizeTask, receiveTask, queueTask, planTask, unplanTask, dismissInbox, deleteTask, setRepeat, setPomodoro, setBlockTasks, setBlockLinks, setBridge, bridgeOf, tickBlockTask, setEventColor, setAware, setPiCall, freeTime, setTaskMinutes, addLocalCalendar, removeLocalCalendar,
+  getTasks, archivedTasks, fetchTask, createTask, updateTask, moveTask, resizeTask, receiveTask, queueTask, planTask, unplanTask, dismissInbox, deleteTask, setRepeat, setPomodoro, setBlockTasks, setBlockLinks, setBridge, bridgeOf, tickBlockTask, setEventColor, setAware, setCritical, setPiCall, freeTime, setTaskMinutes, addLocalCalendar, removeLocalCalendar,
   setTags, allTags, setTagColor, renameTag, deleteTag, setMemo, MAX_NOTE, cleanTags, ensureColor,
   callNotes, piTaskList, // Hyperfocus gives the Pi its stop the same way (focus.js)
 };

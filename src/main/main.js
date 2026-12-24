@@ -343,6 +343,15 @@ async function boot() {
   }
   // Wake-up and bedtime (dayalarms.js): at those times Onyx comes forward with the review open.
   if (!SMOKE_SHOT) require('./dayalarms').start(store, (a) => { showWindow(); win?.webContents.send('day-alarm', a); });
+  // The coach (coach.js): off until turned on in Settings → Coach.
+  if (!SMOKE_SHOT) {
+    const coach = require('./coach');
+    coach.start({
+      hub, ...require('./coach-window').electronParts(),
+      act: (m) => { showWindow(); win?.webContents.send('coach-action', m); },
+      speak: (line) => win?.webContents.send('coach-speak', line),
+    });
+  }
   if (!SMOKE_SHOT) require('./eyes').start(store); // eye breaks: the 20-20-20 card, and a longer break each hour
   // The blocker: a block list on now closes its apps here and turns its sites away (blocker.js).
   if (!SMOKE_SHOT) {
@@ -353,6 +362,7 @@ async function boot() {
         n.on('click', showWindow);
         n.show();
       },
+      onBlocked: (what) => require('./coach').slipped(what),
     });
   }
 }
@@ -553,6 +563,10 @@ const HANDLERS = {
   // The bridge screen (1.137.0): Onyx shown and full screen while it is up, back to a window after.
   // Since 1.138.0 every other screen is covered too, by a plain window with the same message (coverOthers).
   'eyes:test': (kind) => require('./eyes').test(kind),
+  // The coach on this PC (coach.js): how it is set and doing, quiet or a rough day, and a sample card.
+  'coach:status': () => require('./coach').status(),
+  'coach:set': (o) => require('./coach').set(o),
+  'coach:test': () => require('./coach').test(),
   'stickies:new': () => require('./stickies').create(),
   'stickies:show': () => require('./stickies').showAll(),
   'window:cover': (on, card) => {

@@ -336,7 +336,7 @@ test('every device has the blocker, in Settings → Doomscroll saver, and the PC
   assert.ok(html.indexOf('<script src="block-rules.js">') > 0 && html.indexOf('<script src="block-rules.js">') < html.indexOf('<script src="app.js">'), 'the rules load before the window');
   assert.match(read('scripts/build-mobile.js'), /'focus-plan\.js', 'block-rules\.js', 'remote\.js'/, 'and in the phone and web app');
   // The blocker is the last part of the doomscroll saver's page, under Focus on every device (the PC and the web too).
-  assert.equal((app.match(/\['Focus', \['doomscroll'\]\]/g) || []).length, 2, 'phone and web, and the PC');
+  assert.equal((app.match(/\['Focus', \['doomscroll'/g) || []).length, 2, 'phone and web, and the PC');
   assert.doesNotMatch(app, /\n {4}blocker: \{ name: 'Blocker'/, 'no page of its own');
   assert.match(app, /return \[\.\.\.head, box, \.\.\.PANES\.blockerPart\(\)\];/, 'on the phone: after the card and the limits');
   assert.match(app, /if \(!onyx\.launcher\) \{\s*return \[\.\.\.head,[\s\S]*?\.\.\.PANES\.blockerPart\(\)\];/, 'on the PC and the web: the blocker, with where the rest is set');

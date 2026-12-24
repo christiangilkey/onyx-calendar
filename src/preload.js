@@ -68,6 +68,15 @@ contextBridge.exposeInMainWorld('onyx', {
   proofGet: (days) => call('proof:get', days),
   coverScreen: (on, card) => call('window:cover', on, card),
   eyesTest: (kind) => call('eyes:test', kind),
+  // The coach (Settings → Coach): its card is a window of its own; what its buttons ask of this one comes here.
+  coach: {
+    status: () => call('coach:status'),
+    set: (o) => call('coach:set', o),
+    test: () => call('coach:test'),
+    onAction: (fn) => ipcRenderer.on('coach-action', (_e, m) => fn(m)),
+    onSpeak: (fn) => ipcRenderer.on('coach-speak', (_e, line) => fn(line)),
+  },
+  setCritical: (key, on) => call('critical:set', key, on),
   newSticky: () => call('stickies:new'),
   showStickies: () => call('stickies:show'),
   // "I'm back" pressed on another screen's cover (main.js coverOthers).

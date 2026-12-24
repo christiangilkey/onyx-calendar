@@ -21,7 +21,7 @@ const SECTIONS = {
   tags: MAP, tagColors: MAP, backburner: MAP, doneEvents: MAP, awareEvents: MAP, doneTasks: MAP, stoppedSeries: MAP, memos: MAP, leaveBy: MAP, repeats: MAP, repeatSpawned: MAP, pomodoro: MAP, blockTasks: MAP, blockLinks: MAP, bridges: MAP, aars: MAP, blockTicks: MAP, eventColors: MAP, opsDone: MAP, madeHere: MAP, piLinks: MAP, inboxItems: MAP, inboxLists: MAP, taskMinutes: MAP, linkedTasks: MAP,
   calendars: MAP, notes: LIST, goals: LIST, pins: LIST, accounts: LIST, boards: LIST, blockLists: LIST, blockListsAt: VALUE, timeChunks: LIST,
   'local.calendars': LIST, 'local.events': LIST,
-  'settings.hidden': MAP, 'settings.hour12': VALUE, 'settings.weekStart': VALUE, 'settings.defaultCalendar': VALUE, 'settings.pi': VALUE, 'settings.magic': VALUE, 'settings.dayAlarms': VALUE, 'settings.dayLines': VALUE,
+  'settings.hidden': MAP, 'settings.hour12': VALUE, 'settings.weekStart': VALUE, 'settings.defaultCalendar': VALUE, 'settings.pi': VALUE, 'settings.magic': VALUE, 'settings.dayAlarms': VALUE, 'settings.dayLines': VALUE, 'settings.coach': VALUE,
   google: VALUE, microsoft: VALUE, notion: VALUE, news: VALUE,
   'secrets.googleClientSecret': VALUE, 'secrets.notionToken': VALUE, 'secrets.anthropicKey': VALUE, 'secrets.twilioToken': VALUE, 'secrets.mcpToken': VALUE, 'secrets.tokens': MAP, 'secrets.cloudCode': VALUE,
   desktops: MAP, // device id -> { name, addresses, version }: each PC keeps its own entry
@@ -29,6 +29,7 @@ const SECTIONS = {
   // a browser or phone whose own Google sign-in runs out still shows what any device last read.
   keptEvents: MAP, keptTasks: MAP,
   cravings: MAP, // the craving breaker's log (cravings.js, 1.153.0)
+  coachLog: MAP, coachReplies: MAP, coachState: MAP, criticalBlocks: MAP, // the coach (coach-rules.js, 1.164.0)
   questWins: MAP, questMoves: MAP, questActs: MAP, // the hero's city (quest.js, 1.158.0; choices since 1.160.0)
 };
 // Files and folders pinned from one PC's disk mean nothing on another.

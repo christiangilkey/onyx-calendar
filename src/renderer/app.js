@@ -6188,6 +6188,8 @@
     const allDay = h('input', { type: 'checkbox', checked: model.allDay, disabled: readOnly });
     // Just to keep in mind: on the calendar, but no tick, and never "Next" (kept in Onyx, so read-only calendars too).
     const aware = h('input', { type: 'checkbox', checked: !!src?.aware });
+    // Critical: the coach may ring the phone when it is missed (kept in Onyx). Only asked with the coach on.
+    const critical = onyx.setCritical && S.settings.coach?.on ? h('input', { type: 'checkbox', checked: !!src?.critical }) : null;
     const calendarPick = h('select', { disabled: readOnly },
       (readOnly ? [S.calendars.find((c) => c.id === src.calendarId) || { id: src.calendarId, name: src.calendarName, accountLabel: '' }] : writable)
         .map((c) => h('option', { value: c.id }, c.account === 'local' || !c.accountLabel ? c.name : `${c.name}  ·  ${c.accountLabel}`)));
@@ -6360,6 +6362,7 @@
         if (id && aware.checked !== !!src?.aware) {
           try { await onyx.setAware(id, aware.checked); } catch (err) { toast(/unknown|not a command|no such/i.test(err.message) ? 'Update Onyx on your PC to keep "Just to keep in mind".' : err.message, 'warn'); }
         }
+        if (id && critical && critical.checked !== !!src?.critical) await onyx.setCritical(id, critical.checked);
         // The block's tasks: kept by the block (a repeat's by its series, the same every day).
         const list = tasksField.get(), had = src?.taskList || [];
         const shape = (items) => items.map((t) => `${t.id}\t${t.text}`).join('\n');
@@ -6468,6 +6471,9 @@
       h('div', { class: 'row aware-row' }, icon('bell-off'),
         h('label', { class: 'check', title: 'For things to be aware of, like meal hours or a time frame: it stays on the calendar, with no tick, and is never shown as next or reminded' }, aware, 'Just to keep in mind'),
         h('small', { class: 'aware-hint' }, 'No tick · not in Next')),
+      critical && h('div', { class: 'row aware-row critical-row' }, icon('flag'),
+        h('label', { class: 'check', title: 'If this block ends undone and you answer neither the card nor the push, the coach rings your phone (once a day at most)' }, critical, 'Critical'),
+        h('small', { class: 'aware-hint' }, 'The coach may ring')),
       h('div', { class: 'row color-row' }, icon('drop'), colorPick.el),
       repeatField && h('div', { class: 'row top recur-row' }, icon('repeat'), repeatField.el),
       h('div', { class: 'row top btask-row' }, icon('tasks'), tasksField.el),
@@ -7511,7 +7517,9 @@
     const bridge = !t.mirror && t.provider && bridgeField(t, () => ({
       title: name.value.trim() || t.label || t.title, notes: cleanNote(notes.value), steps: tasksField ? tasksField.get().items : t.taskList || [],
     }));
+    const critical = blockish && onyx.setCritical && S.settings.coach?.on ? h('input', { type: 'checkbox', checked: !!t.critical }) : null;
     const save = () => run(async () => {
+      if (critical && critical.checked !== !!t.critical) await onyx.setCritical(t.id, critical.checked);
       if (bridge && bridge.changed()) await onyx.setBridge(t.id, bridge.value(), bridge.by());
       if (tasksField) {
         const list = tasksField.get(), had = t.taskList || [];
@@ -7615,6 +7623,9 @@
         keeps: () => `Each step becomes a task at its time, in place of "${name.value.trim() || t.label || t.title}". Undo brings it back.`,
         replace: (rows) => taskToSteps(rows),
       }),
+      critical && h('div', { class: 'row aware-row critical-row' }, icon('flag'),
+        h('label', { class: 'check', title: 'If its time passes undone and you answer neither the card nor the push, the coach rings your phone (once a day at most)' }, critical, 'Critical'),
+        h('small', { class: 'aware-hint' }, 'The coach may ring')),
       pomo && h('div', { class: 'row top' }, icon('clock'), pomo.el),
       S.settings.pi.enabled && t.provider === 'google' && h('div', { class: 'row pi-row' }, icon('phone'),
         h('div', { class: 'txt' }, h('b', null, 'Phone reminder'), h('small', { class: st.tone }, st.text))),
@@ -9404,6 +9415,61 @@
       fail(err);
     }
   }
+
+  // ---- the coach (1.164.0, src/main/coach.js): what a button on its card asks of this window
+
+  /** Straight into a short session, with nothing to set up: "Start 10 min now". */
+  function startShortFocus(entry, minutes) {
+    startFocus({
+      entry, goal: entry.title, firstStep: '', ifThen: '', steps: [], plannedEnd: Date.now() + minutes * 60000, stopKind: 'length',
+      sound: { kind: 'none', volume: 0, link: null }, hook: 'none', ceiling: { minutes: 0, asks: [] }, preflight: [], escalate: false,
+      body: { every: 0, shown: 0 }, breakIdeas: [], pomodoro: null, rounds: null, presence: null,
+    });
+  }
+
+  async function coachAction(m) {
+    if (!m?.id) return;
+    try {
+      let t = tasks.find((x) => x.id === m.id);
+      if (!t && !m.event) { await loadTasks(true); t = tasks.find((x) => x.id === m.id); }
+      const ev = m.event?.kind === 'event' ? m.event : null;
+      const item = t || ev || m.event;
+      if (!item) { toast(`"${m.title}" is no longer here.`, 'warn'); return; }
+      const anchor = new DOMRect(innerWidth / 2 - 1, 130, 2, 2);
+      if (m.action === 'start' || m.action === 'step') {
+        if (focus.s) { toast('A Hyperfocus session is already running.'); return; }
+        closeSettings();
+        if (m.action === 'start') startShortFocus(focusEntry(item), 10);
+        else openFocusSetup(focusEntry(item), { minutes: 10 }); // its tiny first step is the first thing it asks
+      } else if (m.action === 'reschedule' || m.action === 'breakdown') {
+        closeSettings();
+        if (t) openTask(t, anchor); else openEntry(item, anchor);
+        if (m.action === 'breakdown') setTimeout(() => $('#popover .breakdown-row')?.scrollIntoView({ block: 'center' }), 60);
+      } else if (m.action === 'done') {
+        if (t) await completeTask(t); else if (ev) await completeEvent(ev);
+      } else if (m.action === 'drop' && t) {
+        await taskToBackburner(t);
+        await loadTasks();
+        refetch();
+      } else if (m.action === 'delete' && t) {
+        await onyx.deleteTask(t.id);
+        const copy = { title: t.title, notes: t.notes || '', listId: t.listId, ...(t.date ? { due: t.date } : {}), tags: t.tags || [] };
+        let back = null;
+        recordAction(`Deleted "${t.label || t.title}"`, async () => { back = await onyx.createTask(copy); }, () => onyx.deleteTask(back.id));
+        await loadTasks();
+        refetch();
+      }
+    } catch (err) {
+      fail(err);
+    }
+  }
+  onyx.coach?.onAction(coachAction);
+  // Credit read aloud with the PC's own voice, when that is switched on.
+  onyx.coach?.onSpeak((line) => {
+    if (!window.speechSynthesis) return;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(String(line)));
+  });
 
   function tickWindDown() {
     const s = focus.s, p = focus.parts;
@@ -12755,6 +12821,61 @@
         box,
       ];
     },
+    // The coach (1.164.0, src/main/coach.js): on this PC only.
+    coach() {
+      const box = h('div', null, h('div', { class: 'card' }, h('p', null, 'Loading…')));
+      const save = (patch) => saveSettings({ coach: patch }, true).then(load);
+      const set = (o, done) => onyx.coach.set(o).then((st) => { draw(st); if (done) toast(done); }).catch(fail);
+      const load = () => onyx.coach.status().then(draw).catch((err) => box.replaceChildren(h('div', { class: 'card' }, h('p', null, err.message))));
+      const mins = (n) => `${n} ${n === 1 ? 'minute' : 'minutes'}`;
+      function draw(c) {
+        const name = h('input', { type: 'text', value: c.name, maxlength: 24, spellcheck: false, 'aria-label': 'Its name', onchange: (e) => save({ name: e.target.value.trim() }) });
+        const tone = h('div', { class: 'segmented' }, [['clean', 'Clean'], ['rough', 'Rough']].map(([v, label]) => h('button', {
+          type: 'button', class: c.tone === v ? 'on' : '', 'aria-pressed': String(c.tone === v), onclick: () => save({ tone: v }) }, label)));
+        const phone = c.ring === 'pi' ? 'The Raspberry Pi can\'t ring for the coach. Pick another way in Calls & alerts.'
+          : `Only for a block you mark critical (in its card), after the card and the push went unanswered. Once a day at most, never in quiet hours.${{ alarm: ' Your phone rings its alarm.', ntfy: ' It comes as an urgent push.', twilio: ' It is a phone call from Twilio.' }[c.ring] || ''}`;
+        const until = (t) => fmtTime(new Date(t));
+        const now = c.roughUntil ? `Rough day until ${until(c.roughUntil)}: credit only, no pushes or calls.`
+          : c.snoozeUntil ? `Quiet until ${until(c.snoozeUntil)}.` : c.quiet ? 'Quiet hours now.' : c.cap.half ? 'Easing off today: the last few went unanswered.' : `Up to ${c.cap.hour} an hour and ${c.cap.day} a day.`;
+        const w = c.working.week, b = c.working.before;
+        const stat = (value, label) => h('div', { class: 'coach-stat' }, h('b', null, value), h('small', null, label));
+        box.replaceChildren(
+          h('div', { class: 'card' },
+            field('Coach', 'Speaks up when a block ends undone, a task keeps being put off, a blocked app comes up in a focus session, or a block goes quiet. Says so when you do something hard, too.',
+              toggle(c.on, (v) => save({ on: v }).then(() => toast(v ? `${c.name} is on` : `${c.name} is off`)))),
+            field('Name', null, name),
+            field('Tone', 'Rough adds mild swearing about the situation. Neither one insults you.', tone),
+            field('May ring my phone', phone, toggle(c.calls, (v) => save({ calls: v }), c.ring === 'pi')),
+            field('Speak credit aloud', 'Reads its praise with this PC\'s voice. Never during a meeting.', toggle(c.speak, (v) => save({ speak: v }))),
+            field('See a card', c.push ? null : 'Pushes to your phone need an ntfy topic (Calls & alerts). Without one, it stays on this PC.', h('button', { class: 'btn', onclick: () => onyx.coach.test().catch(fail) }, 'Show one'))),
+          h('div', { class: `card${c.on ? '' : ' coach-off'}` },
+            h('h4', null, 'Give me a break'),
+            h('p', null, c.on ? now : 'The coach is off.'),
+            h('div', { class: 'row' }, c.roughUntil || c.snoozeUntil
+              ? h('button', { class: 'btn', disabled: !c.on, onclick: () => set({ snooze: null, rough: false }, `${c.name} is back`) }, 'Back to normal')
+              : [
+                h('button', { class: 'btn', disabled: !c.on, onclick: () => set({ snooze: 'hour' }) }, 'Quiet for an hour'),
+                h('button', { class: 'btn', disabled: !c.on, onclick: () => set({ snooze: 'day' }) }, 'Quiet today'),
+                h('button', { class: 'btn', disabled: !c.on, title: 'For 24 hours: gentle, credit only, no pushes or calls', onclick: () => set({ rough: true }) }, 'Rough day')])),
+          h('div', { class: 'card' },
+            h('h4', null, 'Is it working?'),
+            w.nudges ? [
+              h('div', { class: 'coach-stats' },
+                stat(w.minutes == null ? '–' : mins(w.minutes), 'until back on it, usually'),
+                stat(`${w.back} of ${w.nudges}`, 'nudges that got you back'),
+                stat(String(w.ignored), 'ignored')),
+              h('p', { class: 'hint' }, b.nudges
+                ? `The week before: ${b.minutes == null ? 'no returns' : mins(b.minutes)}, ${b.back} of ${b.nudges}, ${b.ignored} ignored.`
+                : 'The last 7 days. Fewer minutes over the weeks means it helps.')]
+              : h('p', null, 'Nothing to show yet. After its first nudges, this says how soon you were back on the task.')));
+      }
+      load();
+      return [
+        h('h3', null, 'Coach'),
+        h('p', { class: 'lead' }, 'Holds you to your own plan: blunt about the work, never about you.'),
+        box,
+      ];
+    },
     general() {
       const s = S.settings;
       const writable = S.calendars.filter((c) => c.kind === 'calendar' && c.writable);
@@ -13116,6 +13237,7 @@
       items: ['Doomscroll saver', 'Show it after', 'Accessibility access', 'See the card', 'Apps it watches', 'Daily limits', 'Add your own', 'Blocker', 'On this PC', 'On this phone', 'Websites on this PC', 'Make your first list', 'Websites', 'Quick add', 'Apps on the phone', 'Apps on the PC', "When it's on", 'Also during Hyperfocus'],
       words: 'social media instagram tiktok youtube minutes apps choose pick add games which apps daily limit limits time limit maximum max screen time your own website websites site sites app '
         + 'block blocker blocked block list web apps focus distraction distractions schedule scheduled lock out keep closed timer until switch off proxy work hours wind down' },
+    coach: { name: 'Coach', icon: 'flag', c: '#ff9f4a', items: ['Name', 'Tone', 'May ring my phone', 'Speak credit aloud', 'See a card', 'Give me a break', 'Is it working?'], words: 'tough love accountability nudge nag motivation sarge rough swearing harsh critical call quiet snooze rough day praise' },
     voice: { name: 'Hey Claude', icon: 'mic', c: '#e08a5f', items: ['Listen for “Hey Claude”', 'Speech model', 'Wake phrase', 'Talk with Claude', 'Speak answers', 'Chimes', 'How to say it'], words: 'voice speak talk say dictate microphone mic wake word phrase assistant hands free add a task by voice claude listening siri chat conversation ask questions answer out loud' },
     general: { name: 'General', icon: 'sliders', c: '#b9b9c2', items: ['New blocks go to', 'Updates', 'Now / Next bar', 'Popups', 'Tick-off sound', '24-hour time', 'Week starts on', 'Keep running when closed', 'Start with Windows'], words: 'default calendar chime clock tray' },
     changelog: { name: 'Changelog', icon: 'note', c: '#5fd38d', items: [], words: 'versions changes new what\'s new' },
@@ -13129,7 +13251,7 @@
   /** The groups of sections, in order, for this device. */
   const settingsGroups = () => (onyx.isPhone
     ? [['Sync & accounts', ['connection', 'keys']], ['This phone', [...(onyx.launcher ? ['launcher'] : []), ...(onyx.voice ? ['voice'] : [])]], ['Focus', ['doomscroll']], ['Alerts', ['pi']], ['App', ['general', 'changelog']]]
-    : [['Calendar', ['calendars', 'general']], ['Focus', ['doomscroll']], ['Connected', ['connections', 'phone', 'desktops']], ['Alerts', ['pi']], ['Advanced', ['mcp']], ['About', ['changelog']]])
+    : [['Calendar', ['calendars', 'general']], ['Focus', ['doomscroll', ...(onyx.coach ? ['coach'] : [])]], ['Connected', ['connections', 'phone', 'desktops']], ['Alerts', ['pi']], ['Advanced', ['mcp']], ['About', ['changelog']]])
     .filter(([, ids]) => ids.length);
 
   let settingsTab = MOBILE ? SET_HOME : 'calendars';

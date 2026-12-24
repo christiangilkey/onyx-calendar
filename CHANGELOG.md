@@ -2,6 +2,18 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.164.0 · A tough-love coach that notices when you slip
+
+_2026-12-24_
+
+- New, and off until you turn it on: a coach in Settings → Coach on the PC. It speaks up when a planned block ends undone, when you open a blocked site or app during focus, when you snooze the same thing for the third and fifth time, and when you go idle for 10 minutes inside a block.
+- Each nudge is a small card with something to do about it: start 10 minutes, take the first step, move it, break it down or drop it. During focus it makes you wait 5 seconds first.
+- Ignore a missed block's card and it sends a push after 3 minutes, if you have an ntfy topic. If you marked the block or task Critical, it can ring your phone 5 minutes later, once a day at most.
+- It writes its lines with Claude when a key is set, and has its own lines when not. Pick a clean or a rough tone and give it any name. It goes after the excuse, never you.
+- It gives credit too: for a finished focus session, your first planned block of the day and a beaten boss. It can say credit aloud if you like.
+- It knows when to stop: at most 3 nudges an hour and 10 a day, half as often after 3 ignored in a row, silent in quiet hours. Quiet for an hour, quiet today and Rough day (credit only) are one click, and once a week it asks if it is too much.
+- "Is it working" shows how often a nudge got you started, this week against the week before. The log stays in Onyx.
+
 ## 1.163.0 · Alarms and calls ring in the web app
 
 _2026-12-15_

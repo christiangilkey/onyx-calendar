@@ -60,10 +60,11 @@ function why(list, state, now) {
  * The blocker, with what it needs handed in (tests give it stand-ins; nothing here runs on its own):
  *   getLists()     the block lists            focusUntil()  a Hyperfocus session's end (ms), or 0
  *   settings()     { sites }: this PC's own   notify(title, body)
+ *   onBlocked(what)  a blocked app or site was turned away just now (the coach listens, coach.js)
  *   run(cmd, args) → stdout (a promise)       runSync(cmd, args) → stdout, for quitting
  *   listen         false: no proxy server (tests)
  */
-function createBlocker({ getLists, focusUntil = () => 0, settings = () => ({ sites: true }), notify = () => {}, run = sh, runSync = null, now = Date.now, listen = true, platform = process.platform }) {
+function createBlocker({ getLists, focusUntil = () => 0, settings = () => ({ sites: true }), notify = () => {}, onBlocked = () => {}, run = sh, runSync = null, now = Date.now, listen = true, platform = process.platform }) {
   const win = platform === 'win32';
   let first = true;
   const onNow = new Map();      // list id -> its name, for the lists on at the last look
@@ -94,6 +95,7 @@ function createBlocker({ getLists, focusUntil = () => 0, settings = () => ({ sit
       } catch { /* gone already, or Windows wouldn't let it be closed */ }
       closed.unshift({ label: hit.label, at: t });
       closed.length = Math.min(closed.length, 10);
+      onBlocked(hit.label);
       tell(`app:${exe}`, TELL_APP_MS, `${hit.label} is blocked`, why(hit.list, hit.state, t));
     }
   }
@@ -117,6 +119,7 @@ function createBlocker({ getLists, focusUntil = () => 0, settings = () => ({ sit
   function blockedTry(host) {
     const hit = lists.find(({ list }) => R.siteHit(host, list.sites));
     const site = hit && R.siteHit(host, hit.list.sites);
+    if (hit) onBlocked(site);
     if (hit) tell(`site:${site}`, TELL_SITE_MS, `${site} is blocked`, why(hit.list, hit.state, now()));
   }
 
@@ -275,13 +278,14 @@ function createBlocker({ getLists, focusUntil = () => 0, settings = () => ({ sit
 
 let live = null;
 
-function start({ notify } = {}) {
+function start({ notify, onBlocked } = {}) {
   const store = require('./store');
   live = createBlocker({
     getLists: () => store.data.blockLists || [],
     focusUntil: () => (store.data.focusActive?.plannedEnd > Date.now() ? store.data.focusActive.plannedEnd : 0),
     settings: () => store.data.blockerPc || { sites: true },
     notify: notify || (() => {}),
+    onBlocked: onBlocked || (() => {}),
     runSync: (cmd, args) => String(execFileSync(cmd, args, { windowsHide: true, timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] })),
   });
   live.start();

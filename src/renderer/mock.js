@@ -178,6 +178,7 @@
       defaultCalendar: 'local/blocks',
       pi: { enabled: true, taskList: 'g1/tl~main', leadMinutes: 60, quietStart: '22:00', quietEnd: '07:00' },
       mcp: { enabled: true, port: 4747, lan: true },
+      ...(new URLSearchParams(location.search).get('coach') === 'on' ? { coach: { on: true, name: 'Sarge', tone: 'clean', calls: true, speak: false } } : {}),
     },
     accounts: [
       { id: 'g1', provider: 'google', label: 'you@gmail.com' },
@@ -285,6 +286,7 @@
   const blockTasks = {}, blockTicks = {}; // a block's tasks (hub.js setBlockTasks), and each day's ticks
   const blockLinks = { 'local/blocks/1': [{ url: 'https://www.notion.so/', title: 'Study plan 2026', source: 'notion', kind: 'page', icon: '📚' }] }; // a block's links (hub.setBlockLinks)
   const eventColors = {};                  // a block's own colour (hub.js setEventColor)
+  const criticalBlocks = {};               // the coach may ring about these (hub.js setCritical)
   const awareEvents = {};                  // just to keep in mind (hub.js setAware)
   {
     const now = Date.now();
@@ -414,6 +416,7 @@
         .map((e) => ({ ...withTags(e), pomodoro: pomodoros[e.id] || null,
           ...(e.kind === 'event' && eventColors[e.id] ? { color: eventColors[e.id], calColor: e.color, ownColor: true } : {}),
           ...(e.kind === 'event' && awareEvents[e.seriesId || e.id] ? { aware: true } : {}),
+          ...(criticalBlocks[e.seriesId || e.id] ? { critical: true } : {}),
           ...(e.kind === 'event' || e.kind === 'task' ? blockBits(e.id, e.seriesId) : {}) })),
       errors: [],
     }),
@@ -421,6 +424,23 @@
     setBlockLinks: async (key, items) => { const list = (items || []).filter((l) => /^https?:\/\//.test(l.url || '')).map((l) => ({ url: l.url, title: l.title || l.url, source: l.source || 'web', ...(l.kind ? { kind: l.kind } : {}), ...(l.icon ? { icon: l.icon } : {}) })); if (list.length) blockLinks[key] = list; else delete blockLinks[key]; return list; },
     setBlockTasks: async (key, items) => { const list = (items || []).filter((t) => t.text?.trim()).map((t) => ({ id: t.id || Math.random().toString(36).slice(2, 10), text: t.text.trim() })); if (list.length) blockTasks[key] = list; else delete blockTasks[key]; return list; },
     setEventColor: async (key, color) => { if (color) eventColors[key] = color; else delete eventColors[key]; return eventColors[key] || null; },
+    // The coach (coach.js on the PC): its settings with a week of made-up numbers. ?coach=on: switched on.
+    setCritical: async (key, on) => { if (on) criticalBlocks[key] = true; else delete criticalBlocks[key]; return !!criticalBlocks[key]; },
+    coach: (() => {
+      const st = { snoozeUntil: 0, roughUntil: 0 };
+      const status = async () => structuredClone({ on: false, name: 'Sarge', tone: 'clean', calls: true, speak: false, ...state.settings.coach, ...st,
+        quiet: false, cap: { hour: 3, day: 10, half: false }, level: 0, push: true, ring: 'ntfy',
+        working: state.settings.coach?.on ? { week: { nudges: 14, answered: 11, ignored: 3, back: 9, minutes: 7, rings: 1 }, before: { nudges: 17, answered: 11, ignored: 6, back: 8, minutes: 12, rings: 0 } }
+          : { week: { nudges: 0 }, before: { nudges: 0 } } });
+      return {
+        status, test: async () => true, onSpeak: () => {}, onAction: (fn) => { window.onyxCoachAction = fn; },
+        set: async (o) => {
+          if ('snooze' in o) st.snoozeUntil = o.snooze ? Date.now() + 3600000 : 0;
+          if ('rough' in o) st.roughUntil = o.rough ? Date.now() + 86400000 : 0;
+          return status();
+        },
+      };
+    })(),
     setAware: async (key, on) => { if (on) awareEvents[key] = true; else delete awareEvents[key]; return !!awareEvents[key]; },
     tickBlockTask: async (id, taskId, done) => { const s = new Set(blockTicks[id] || []); if (done) s.add(taskId); else s.delete(taskId); blockTicks[id] = [...s]; return blockTicks[id]; },
     goals: async () => goals.map(goalOut),

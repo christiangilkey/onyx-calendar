@@ -110,4 +110,24 @@ async function bridge(title, { notes = '', steps = [], where = '' } = {}) {
   return text;
 }
 
-module.exports = { breakdown, bridge, BRIDGE_SYSTEM, setKey, info, parseSteps, LEVELS };
+/**
+ * One line from the coach (coach.js, 1.164.0): `system` and `ask` are written in coach-lines.js. Throws when it can't
+ * be had in time, was refused or was cut short: the coach then uses a line of its own.
+ */
+async function coachLine(system, ask, { timeout = 3000 } = {}) {
+  const key = keyOf();
+  if (!key) throw new Error('No Claude API key.');
+  const res = await fetch(API, {
+    method: 'POST',
+    signal: AbortSignal.timeout(timeout),
+    headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    // Low effort: two short lines, wanted soon. The room is for what thinking it still does.
+    body: JSON.stringify({ model: MODEL, max_tokens: 1200, output_config: { effort: 'low' }, system, messages: [{ role: 'user', content: ask }] }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body?.error?.message || `Claude answered ${res.status}`);
+  if (body.stop_reason !== 'end_turn') throw new Error(`Claude stopped: ${body.stop_reason}`);
+  return (body.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('').trim();
+}
+
+module.exports = { breakdown, bridge, coachLine, BRIDGE_SYSTEM, setKey, info, parseSteps, LEVELS };

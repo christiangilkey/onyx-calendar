@@ -2,6 +2,14 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.165.0 · Whiteboard zoom: gradual, with a slider
+
+_2026-12-25_
+
+- Ctrl and the mouse wheel now zoom 10% a notch, where one notch used to jump almost three times bigger. A fast spin no longer leaps, and pinching on a trackpad feels the same as before.
+- A zoom slider at the bottom left of the board: drag it or click along it, and it shows how far in you are. Click the percent for full size. The −, + and See all of it buttons are with it now, in place of the ones in the top bar.
+- The slider works with the arrow keys too, and stays clear of the game and the + button on the phone.
+
 ## 1.164.0 · A tough-love coach that notices when you slip
 
 _2026-12-24_

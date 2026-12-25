@@ -15021,6 +15021,7 @@
       board.view = null;
       space.replaceChildren();
       $('#board-bar').replaceChildren();
+      $('#board-main .wb-zoom')?.remove();
       empty.hidden = false;
       empty.replaceChildren(h('div', { class: 'wb-intro' },
         h('span', { class: 'wb-intro-ico' }, icon('board')),
@@ -15046,7 +15047,7 @@
       loadMedia: onyx.boardMedia ? (src) => onyx.boardMedia(src) : null,
       onDelete: (n) => deleteBoardCard(n),
       when: placedText,
-      onCam: (c) => { clearTimeout(boardCamT); boardCamT = setTimeout(() => writeLocal(`onyx.boardCam.${board.cur?.id}`, c), 400); },
+      onCam: (c) => { syncBoardZoom(c.z); clearTimeout(boardCamT); boardCamT = setTimeout(() => writeLocal(`onyx.boardCam.${board.cur?.id}`, c), 400); },
       onDraw: (r) => { board.lastRoute = r; paintBoardBar(); },
       // Several picked together (Shift): a bar over the board for all of them; moved, deleted, one Undo.
       onMulti: (list) => paintMultiBar(list),
@@ -15065,8 +15066,82 @@
     board.view.setPen?.(board.pen);
     board.view.setTool?.(board.tool);
     paintBoardBar(true);
+    boardZoom();
     boardHint();
     if (!cam && b.nodes.length) requestAnimationFrame(() => board.view?.fit());
+  }
+
+  /**
+   * The zoom, at the foot of the board on the left: out, a slider (log scale, so a move of it is the same step
+   * anywhere), in, the zoom now (a click: full size) and See all of it. It sits beside the board, not on it, so a
+   * drag of the slider never moves the board or draws. Every other way of zooming moves it too (syncBoardZoom).
+   */
+  function boardZoom() {
+    const main = $('#board-main');
+    if (!main || main.querySelector('.wb-zoom')) { syncBoardZoom(); return; }
+    const B = OnyxBoards;
+    let held = false;
+    const range = h('input', { type: 'range', class: 'wb-zoom-range', min: 0, max: 1000, step: 1, 'aria-label': 'Zoom', title: 'Zoom: drag, or click along it' });
+    range.addEventListener('input', () => board.view?.zoomTo(B.sliderToZoom(range.value / 1000)));
+    range.addEventListener('pointerdown', () => { held = true; });
+    const letGo = () => { held = false; syncBoardZoom(); };
+    range.addEventListener('pointerup', letGo);
+    range.addEventListener('pointercancel', letGo);
+    range.addEventListener('blur', letGo);
+    // The keys go in the same steps as a wheel notch, not a thousandth of the slider.
+    range.addEventListener('keydown', (e) => {
+      const k = { ArrowRight: 1.1, ArrowUp: 1.1, ArrowLeft: 1 / 1.1, ArrowDown: 1 / 1.1, PageUp: 1.25, PageDown: 1 / 1.25 }[e.key];
+      if (k) { e.preventDefault(); board.view?.zoom(k); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); board.view?.zoomTo(e.key === 'Home' ? B.ZMIN : B.ZMAX); }
+    });
+    const pct = h('button', { type: 'button', class: 'wb-zoom-pct', title: 'Full size', 'aria-label': 'Full size', onclick: () => board.view?.zoomTo(1) }, '100%');
+    const wrap = h('div', { class: 'wb-zoom', role: 'group', 'aria-label': 'Zoom' },
+      h('button', { type: 'button', class: 'icon-btn wb-zoom-step', title: 'Zoom out', 'aria-label': 'Zoom out', onclick: () => board.view?.zoom(1 / 1.25) }, '−'),
+      range,
+      h('button', { type: 'button', class: 'icon-btn wb-zoom-step', title: 'Zoom in', 'aria-label': 'Zoom in', onclick: () => board.view?.zoom(1.25) }, '+'),
+      pct,
+      h('button', { type: 'button', class: 'icon-btn', title: 'See all of it', 'aria-label': 'See all of it', onclick: () => board.view?.fit() }, icon('target')));
+    // A press here is the control's own: the board under it never sees it.
+    wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
+    wrap.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+    Object.assign(wrap, { range, pct, isHeld: () => held });
+    main.append(wrap);
+    // Kept in sight: clear of the quest game when it floats over the board's corner, and above the window's
+    // foot when the board runs past it. Placed again when either changes size.
+    const place = () => {
+      if (!wrap.isConnected) return;
+      const m = main.getBoundingClientRect();
+      const foot = Math.min(m.bottom, innerHeight); // the board's foot in sight
+      let left = 12, bottom = 12 + Math.max(0, Math.round(m.bottom - innerHeight));
+      const q = $('#quest')?.getBoundingClientRect();
+      if (q && q.width && q.right > m.left + 12 && q.left < m.left + 12 + wrap.offsetWidth && q.bottom > foot - bottom - wrap.offsetHeight && q.top < foot) {
+        // Beside it if there is room (clear of the phone's + button), else just above it.
+        const roomTo = $('#fab')?.offsetParent ? $('#fab').getBoundingClientRect().left - 8 : m.right - 12;
+        if (q.right + 12 + wrap.offsetWidth <= roomTo) left = Math.round(q.right - m.left + 12);
+        else bottom = Math.round(m.bottom - q.top + 8);
+      }
+      wrap.style.left = `${left}px`;
+      wrap.style.bottom = bottom > 12 ? `${bottom}px` : '';
+      const hint = $('#board .wb-hint'); // the hint along the foot sits above it
+      if (hint) hint.style.bottom = bottom > 12 ? `${bottom + wrap.offsetHeight + 10}px` : '';
+    };
+    wrap.place = place;
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
+    ro?.observe(main);
+    if ($('#quest')) ro?.observe($('#quest'));
+    addEventListener('resize', place);
+    requestAnimationFrame(place);
+    syncBoardZoom();
+  }
+
+  /** The slider and the percent, in step with the zoom now (z: given by the board, or asked of it). */
+  function syncBoardZoom(z = board.view?.zoomNow?.()) {
+    const wrap = $('#board-main .wb-zoom');
+    if (!wrap?.range || !Number.isFinite(z)) return;
+    const text = `${Math.round(z * 100)}%`;
+    if (wrap.pct.textContent !== text) wrap.pct.textContent = text;
+    wrap.range.setAttribute('aria-valuetext', text);
+    if (!wrap.isHeld()) wrap.range.value = String(Math.round(OnyxBoards.zoomToSlider(z) * 1000));
   }
 
   /** How to use it, along the foot of the board, until it is closed. */
@@ -15079,6 +15154,7 @@
         : 'Click a card to see all of it beside the board, double-click to change it. Drag to move it (hold Ctrl to snap it to the grid); Shift and a drag picks several. Right-click empty space to add one there. Drag a card’s + to join it to another.'),
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Got it', title: 'Got it', onclick: () => { writeLocal('onyx.boardHint', 'done'); hint.remove(); } }, icon('x')));
     $('#board').append(hint);
+    $('#board-main .wb-zoom')?.place?.();
   }
 
   async function makeBoard(example) {
@@ -15357,10 +15433,6 @@
       h('span', { class: `wb-sum${open ? ' warn' : ''}` }, sum),
       h('div', { class: 'grow' }),
       h('label', { class: 'wb-route', title: 'Dim what is off the route' }, toggle(board.route, (v) => { board.route = v; board.view.setRoute(v); }), h('span', null, 'Route')),
-      h('div', { class: 'wb-zoom' },
-        h('button', { type: 'button', class: 'icon-btn', title: 'Zoom out', 'aria-label': 'Zoom out', onclick: () => board.view.zoom(1 / 1.25) }, '−'),
-        h('button', { type: 'button', class: 'icon-btn', title: 'See all of it', 'aria-label': 'See all of it', onclick: () => board.view.fit() }, icon('target')),
-        h('button', { type: 'button', class: 'icon-btn', title: 'Zoom in', 'aria-label': 'Zoom in', onclick: () => board.view.zoom(1.25) }, '+')),
       h('button', { type: 'button', class: 'btn primary wb-plan', onclick: (e) => planBoard(e.currentTarget) }, icon('calendar'), 'Plan it'),
       h('button', { type: 'button', class: `icon-btn wb-fold mobile-only${boardFolded() ? ' folded' : ''}`,
         title: boardFolded() ? 'Show the bar' : 'Hide the bar', 'aria-label': boardFolded() ? 'Show the bar' : 'Hide the bar', 'aria-expanded': String(!boardFolded()),

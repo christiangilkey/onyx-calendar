@@ -2,6 +2,16 @@
 // Made by scripts/changelog.js from the release notes: rebuild it there rather than editing it here.
 window.OnyxChangelog = [
  {
+  "version": "1.165.0",
+  "date": "2026-12-25",
+  "title": "Whiteboard zoom: gradual, with a slider",
+  "items": [
+   "Ctrl and the mouse wheel now zoom 10% a notch, where one notch used to jump almost three times bigger. A fast spin no longer leaps, and pinching on a trackpad feels the same as before.",
+   "A zoom slider at the bottom left of the board: drag it or click along it, and it shows how far in you are. Click the percent for full size. The −, + and See all of it buttons are with it now, in place of the ones in the top bar.",
+   "The slider works with the arrow keys too, and stays clear of the game and the + button on the phone."
+  ]
+ },
+ {
   "version": "1.164.0",
   "date": "2026-12-24",
   "title": "A tough-love coach that notices when you slip",

@@ -442,6 +442,23 @@
    * is in the calendar; o.cam / o.onCam keep where the view was. Returns { draw, add, fit, select, setBoard,
    * setRoute, center }.
    */
+  // ---- zoom: how far a wheel notch, a pinch and the slider go (the view is from ZMIN to ZMAX times full size)
+  const ZMIN = 0.25, ZMAX = 2.5;
+  const NOTCH = Math.log(1.1); // the most one wheel event zooms: 10%, a mouse notch
+  /**
+   * The zoom factor for one Ctrl+wheel event. A mouse notch (deltaY about 100 px, or 3 lines in Firefox) is 10%;
+   * a trackpad pinch sends many small deltas and keeps its old feel (1% a pixel), up to the same 10% an event.
+   */
+  function wheelZoom(deltaY, deltaMode = 0) {
+    const px = (Number(deltaY) || 0) * (deltaMode === 1 ? 33 : deltaMode === 2 ? 800 : 1);
+    const step = Math.min(Math.abs(px) * 0.01, NOTCH);
+    return Math.exp(px > 0 ? -step : step);
+  }
+  const clampZ = (z) => Math.max(ZMIN, Math.min(ZMAX, z));
+  /** The slider (0 to 1) and the zoom, on a log scale: the same move of the slider is the same step anywhere. */
+  const zoomToSlider = (z) => Math.max(0, Math.min(1, Math.log(clampZ(z) / ZMIN) / Math.log(ZMAX / ZMIN)));
+  const sliderToZoom = (t) => ZMIN * Math.pow(ZMAX / ZMIN, Math.max(0, Math.min(1, Number(t) || 0)));
+
   function mount(space, o) {
     let board = o.board;
     let cam = { x: 40, y: 40, z: 1, ...(o.cam || {}) };
@@ -744,7 +761,7 @@
     const pts = new Map();
     let act = null;
     const zoomAt = (cx, cy, k) => {
-      const z = Math.max(0.25, Math.min(2.5, cam.z * k));
+      const z = clampZ(cam.z * k);
       const r = space.getBoundingClientRect();
       const wx = (cx - r.left - cam.x) / cam.z, wy = (cy - r.top - cam.y) / cam.z;
       cam = { x: cx - r.left - wx * z, y: cy - r.top - wy * z, z };
@@ -858,7 +875,7 @@
       if (act.type === 'pinch') {
         if (pts.size < 2) return;
         const p = pinchInfo();
-        const z = Math.max(0.25, Math.min(2.5, act.z0 * (p.d / act.d0)));
+        const z = clampZ(act.z0 * (p.d / act.d0));
         const r = space.getBoundingClientRect();
         cam = { x: p.x - r.left - act.w.x * z, y: p.y - r.top - act.w.y * z, z };
         apply();
@@ -1047,7 +1064,7 @@
     });
     space.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (e.ctrlKey || e.metaKey) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.01));
+      if (e.ctrlKey || e.metaKey) zoomAt(e.clientX, e.clientY, wheelZoom(e.deltaY, e.deltaMode));
       else { cam.x -= e.deltaX; cam.y -= e.deltaY; apply(); }
     }, { passive: false });
     const onKey = (e) => {
@@ -1087,7 +1104,7 @@
       for (const n of board.nodes) { const b = box(n); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); }
       for (const st of strokesOf()) for (let i = 0; i + 1 < st.pts.length; i += 2) { x0 = Math.min(x0, st.pts[i]); x1 = Math.max(x1, st.pts[i]); y0 = Math.min(y0, st.pts[i + 1]); y1 = Math.max(y1, st.pts[i + 1]); }
       const pad = 40;
-      const z = Math.max(0.25, Math.min(1, (r.width - pad * 2) / (x1 - x0 || 1), (r.height - pad * 2) / (y1 - y0 || 1)));
+      const z = Math.max(ZMIN, Math.min(1, (r.width - pad * 2) / (x1 - x0 || 1), (r.height - pad * 2) / (y1 - y0 || 1)));
       // Too small to read (a phone, a wide board): readable instead, from its left edge, to be moved along.
       // (A board taller than the view starts at its top, where its columns begin.)
       if (z < 0.55) cam = { x: pad - x0 * 0.55, y: (y1 - y0) * 0.55 > r.height - pad * 2 ? pad - y0 * 0.55 : (r.height - (y1 - y0) * 0.55) / 2 - y0 * 0.55, z: 0.55 };
@@ -1101,6 +1118,9 @@
       after,
       fit,
       zoom: (k) => { const r = space.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, k); },
+      /** The zoom set outright (the slider), centred on the middle of the view; and the zoom now. */
+      zoomTo: (z) => { const r = space.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, clampZ(z) / cam.z); },
+      zoomNow: () => cam.z,
       select: (id) => { sel = id; draw(); },
       /** Moves the view just enough that a card is in sight (`bottom`: px covered at the foot, the phone's panel). */
       reveal: (id, { bottom = 0 } = {}) => {
@@ -1143,7 +1163,7 @@
     return api;
   }
 
-  const api = { KINDS, SHOWN, MEDIA, mediaUrl, fileName, hostOf, CHOICES, MAX_NOTES, NOTE_COLORS, route, planSteps, optionalText, backToBack, branchName, linkPath, lengthText, newBoard, newId, fromList, rowsOf, mount, inkPath, simplifyInk, eraseInk, hsvToHex, hexToHsv, GRID, snap, inBand };
+  const api = { KINDS, SHOWN, MEDIA, mediaUrl, fileName, hostOf, CHOICES, MAX_NOTES, NOTE_COLORS, route, planSteps, optionalText, backToBack, branchName, linkPath, lengthText, newBoard, newId, fromList, rowsOf, mount, ZMIN, ZMAX, wheelZoom, zoomToSlider, sliderToZoom, inkPath, simplifyInk, eraseInk, hsvToHex, hexToHsv, GRID, snap, inBand };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else globalThis.OnyxBoards = api;
 })();

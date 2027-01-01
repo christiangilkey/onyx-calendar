@@ -12105,6 +12105,10 @@
       const url = `http://${host}:${m.port}/mcp`;
       const hermes = `mcp_servers:\n  onyx:\n    url: ${url}\n    headers:\n      Authorization: "Bearer ${m.token}"`;
       const curl = `curl -H "Authorization: Bearer ${m.token}" "http://${host}:${m.port}/api/agenda?days=1"`;
+      // Claude Code on this PC: one PowerShell command adds Onyx for every project (user scope). --header takes
+      // several values, so it goes last. Shown with the token hidden; the copy has it whole.
+      const claudeCmd = (token) => `claude mcp add --scope user --transport http onyx http://127.0.0.1:${m.port}/mcp --header "Authorization: Bearer ${token}"`;
+      const masked = `${'•'.repeat(8)}${String(m.token || '').slice(-4)}`;
       return [
         h('h3', null, 'MCP server'),
         h('p', { class: 'lead' }, 'Lets Hermes, the Pi or any other agent read the master calendar and add to it while this app is running. Every request needs the token below.'),
@@ -12122,6 +12126,12 @@
           h('p', null, 'Add this under mcp_servers in Hermes\' config.yaml.'),
           h('pre', { class: 'code' }, hermes),
           h('div', { class: 'row' }, copyBtn(hermes))),
+        m.running && h('div', { class: 'card mcp-claude' },
+          h('h4', null, 'Claude Code'),
+          h('p', null, 'Connect Claude Code on this PC: copy this, paste it into PowerShell and press Enter. It adds Onyx to every project.'),
+          h('pre', { class: 'code' }, claudeCmd(masked)),
+          h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => onyx.copy(claudeCmd(m.token)).then(() => toast('Copied: paste it into PowerShell')) }, 'Copy the command')),
+          h('p', { class: 'hint' }, 'A connected chat can use every Onyx tool: your calendar and tasks as well as the boards, reading and changing them. Chats already open need a restart to see it. Already added before? Run claude mcp remove --scope user onyx first.')),
         m.running && h('div', { class: 'card' },
           h('h4', null, 'Plain JSON, for scripts on the Pi'),
           h('pre', { class: 'code' }, curl),
@@ -13245,7 +13255,7 @@
     connections: { name: 'Notion, Drive & AI', icon: 'link', c: '#8b7cff', items: ['Notion', 'Google Drive', 'AI for Breakdown'], words: 'claude api key' },
     phone: { name: 'Phone', icon: 'device', c: '#3fd0c9', items: ['Connect your phone', 'Away from home'], words: 'android pair qr tailscale' },
     desktops: { name: 'Desktops', icon: 'monitor', c: '#f5b83d', items: ['Sync through Google Drive', 'Your desktops', 'Link another desktop', 'Join a linked desktop'], words: 'pc sync' },
-    mcp: { name: 'MCP server', icon: 'graph', c: '#ff7eb6', items: ['Server', 'Reachable from your network', 'Port', 'Address', 'Hermes config'], words: 'claude pi json' },
+    mcp: { name: 'MCP server', icon: 'graph', c: '#ff7eb6', items: ['Server', 'Reachable from your network', 'Port', 'Address', 'Hermes config', 'Claude Code'], words: 'claude code pi json connect' },
   };
   const SET_HOME = 'home'; // the phone's list of sections
   /** The groups of sections, in order, for this device. */
@@ -14991,28 +15001,68 @@
     if (!board.dirty || !board.cur) return;
     board.dirty = false;
     const b = board.cur;
-    onyx.saveBoard(b).then((kept) => {
-      b.updated = kept.updated; // so reloadOpenBoard knows this save as its own
+    // Sent with the stamp of the copy it was changed from, so the PC can keep a change made there since
+    // (a chat's board_add or board_update, the phone) along with this one (src/main/boards.js, board-merge.js).
+    const sent = structuredClone(b);
+    if (board.base?.id === b.id) sent.updated = board.base.updated;
+    board.saving = (board.saving || 0) + 1;
+    onyx.saveBoard(sent).then((kept) => {
+      if (board.cur === b) absorbBoard(sent, kept);
       const i = board.all.findIndex((x) => x.id === kept.id);
-      if (i >= 0) board.all[i] = { ...board.all[i], updated: kept.updated, title: kept.title }; else board.all.unshift(kept);
-    }).catch((err) => { board.dirty = true; fail(err); });
+      const entry = board.cur === b ? b : kept; // a board left meanwhile: the PC's merged copy is the one to show next
+      if (i >= 0) board.all[i] = entry; else board.all.unshift(entry);
+    }).catch((err) => { board.dirty = true; fail(err); }).finally(() => {
+      board.saving--;
+      if (!board.saving && board.reloadAsked) { board.reloadAsked = false; reloadOpenBoard(); }
+    });
   }
 
-  /** A chat put cards on the open board (board_add, board_ledger): shown at once, unless a change here is still being saved. */
+  /**
+   * The open board as the PC has it now (`theirs`), with what was changed here since `base` kept on top: shown
+   * in place, so the card picked, the view and anything being typed stay as they are.
+   */
+  function absorbBoard(base, theirs) {
+    const b = board.cur;
+    if (!b || !theirs || theirs.id !== b.id) return;
+    const merged = OnyxBoardMerge.merge(base, b, theirs);
+    const changed = !OnyxBoardMerge.sameBoard(merged, b);
+    OnyxBoardMerge.applyInPlace(b, merged);
+    b.updated = theirs.updated;
+    board.base = structuredClone(theirs);
+    if (!changed || !board.view) return;
+    board.view.draw();
+    const id = board.panel?.id;
+    if (id) {
+      const n = b.nodes.find((x) => x.id === id);
+      if (!n) { board.view.select(null); hideCardPanel(); } // the chat took it off the board
+      else if (board.panel.mode !== 'edit') showCardPanel(n); // being typed in: left as it is
+    }
+    paintBoardBar();
+  }
+
+  /**
+   * A chat changed a board (board_add, board_update, board_ledger…): the open one shows it at once, merged with
+   * any change here not yet saved. While a save is on its way, it waits for that save's answer, then looks again.
+   */
   async function reloadOpenBoard() {
-    if (!board.on || !board.cur || board.dirty) return;
+    if (!board.on || !board.cur) return;
+    if (board.saving) { board.reloadAsked = true; return; }
     let all;
     try { all = await onyx.boards(); } catch { return; }
-    if (!board.on || board.dirty) return;
-    board.all = all;
-    const now = all.find((x) => x.id === board.cur?.id);
-    if (now && now.updated !== board.cur.updated) showBoard(now);
+    if (!board.on || !board.cur) return;
+    if (board.saving) { board.reloadAsked = true; return; }
+    const b = board.cur;
+    const now = all.find((x) => x.id === b.id);
+    board.all = all.map((x) => (x.id === b.id ? b : x));
+    if (!now || now.updated === board.base?.updated) return;
+    absorbBoard(board.base?.id === b.id ? board.base : null, now);
   }
 
   function showBoard(b) {
     flushBoard();
     paintMultiBar([]); // cards picked together on the last board are let go
     board.cur = b;
+    board.base = b ? structuredClone(b) : null; // the copy changes here are made from (flushBoard)
     const space = $('#board-space'), empty = $('#board-empty');
     $('#range').textContent = 'Boards'; // the board's own name is on its bar
     if (!b) {

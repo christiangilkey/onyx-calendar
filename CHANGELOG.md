@@ -2,6 +2,15 @@
 
 Every version of Onyx, newest first. Also in the app: Settings → Changelog.
 
+## 1.166.0 · Whiteboards: a chat's changes and yours both kept, and Claude Code in one click
+
+_2026-12-31_
+
+- When a chat adds or changes cards on a board you have open, and you change it too, both changes are kept. Before, your save could wipe out what the chat had just added. Cards merge one by one: if you both changed the same thing on a card, yours wins. A card deleted on either side stays deleted, and your drawing is kept.
+- The chat's changes show on the open board straight away, without losing the card you picked, where you are on the board or what you are typing.
+- A chat can put a card at the very edge of the board: a position of 0 is kept now.
+- Settings → MCP server has a Claude Code card: one button copies the PowerShell command that connects Claude Code to Onyx. A connected chat can use every Onyx tool, your calendar and tasks included. Chats already open need a restart.
+
 ## 1.165.0 · Whiteboard zoom: gradual, with a slider
 
 _2026-12-25_

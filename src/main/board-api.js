@@ -60,7 +60,8 @@ function card(item, at, fallback = 'step') {
   let title = String(item.title ?? '').trim();
   if (!title && extra.url) title = new URL(extra.url).hostname.replace(/^www\./, '');
   if (!title && extra.src) title = path.basename(extra.src);
-  const n = { id: newId('n'), kind, x: Math.round(+item.x || at.x), y: Math.round(+item.y || at.y), title, notes: String(item.notes ?? ''), ...extra };
+  const pos = (v, d) => (v != null && v !== '' && Number.isFinite(+v) ? Math.round(+v) : d); // 0 is a place too
+  const n = { id: newId('n'), kind, x: pos(item.x, at.x), y: pos(item.y, at.y), title, notes: String(item.notes ?? ''), ...extra };
   for (const k of ['w', 'h', 'minutes', 'color']) if (item[k] != null) n[k] = item[k];
   if (!n.w && (W[kind] !== 200)) n.w = W[kind];
   if (!n.h && H[kind]) n.h = H[kind];

@@ -105,6 +105,35 @@
 
   // Boards (whiteboards): none to start with, so the preview shows the first visit (?boards: the example).
   let mockBoards = null; // made when first asked for (boards.js loads after this file)
+  const mockSeen = new Map(); // `${id}@${updated}` -> the copy handed out, as the PC remembers them
+  const mockSeenAdd = (b) => { if (b?.updated && !mockSeen.has(`${b.id}@${b.updated}`)) mockSeen.set(`${b.id}@${b.updated}`, structuredClone(b)); };
+  let mockStamp = 0;
+  function mockSaveBoard(b, delay = 0) {
+    const run = () => {
+      const all = allBoards();
+      const i = all.findIndex((x) => x.id === b.id);
+      let mine = structuredClone(b);
+      if (i >= 0 && b.updated !== all[i].updated) mine = OnyxBoardMerge.merge(mockSeen.get(`${b.id}@${b.updated}`) || null, mine, all[i]);
+      mockStamp = Math.max(Date.now(), mockStamp + 1);
+      const kept = { ...mine, created: i >= 0 ? all[i].created : mine.created, updated: new Date(mockStamp).toISOString() };
+      if (i >= 0) mockBoards[i] = kept; else mockBoards.push(kept);
+      mockSeenAdd(kept);
+      return structuredClone(kept);
+    };
+    const ms = delay || +(new URLSearchParams(location.search).get('saveDelay') || 0) || globalThis.__mockSaveDelay || 0;
+    return ms ? new Promise((r) => setTimeout(() => r(run()), ms)) : Promise.resolve(run());
+  }
+  const mockChanged = new Set();
+  // The preview's stand-in for a chat changing a board (board_add, board_update…): `fn` changes a copy of it,
+  // which is saved as board-api.js saves (from the copy kept now), and the app is told something changed.
+  globalThis.__mockChatBoard = async (id, fn) => {
+    const cur = allBoards().find((x) => x.id === id) || allBoards()[0];
+    const copy = structuredClone(cur);
+    fn(copy);
+    const kept = await mockSaveBoard(copy, 1);
+    for (const f of mockChanged) f();
+    return kept;
+  };
   const allBoards = () => mockBoards || (mockBoards = new URLSearchParams(location.search).has('boards') && globalThis.OnyxBoards ? [OnyxBoards.newBoard('New board', true)] : []);
 
   // Globe-only items: notes, and pinned Notion pages and Drive files.
@@ -645,13 +674,9 @@
     updateNote: async (id, d) => { const n = notes.find((x) => x.id === id); Object.assign(n, { title: d.title ?? n.title, body: d.body ?? n.body }); if (d.tags) setTags(id, d.tags); return withTags(n); },
     deleteNote: async (id) => { notes = notes.filter((x) => x.id !== id); delete tags[id]; },
     // Boards (whiteboards), kept for this visit as the PC keeps them (src/main/boards.js).
-    boards: async () => structuredClone(allBoards()).sort((a, b) => (a.updated < b.updated ? 1 : -1)),
-    saveBoard: async (b) => {
-      const kept = { ...structuredClone(b), updated: new Date().toISOString() };
-      const i = allBoards().findIndex((x) => x.id === b.id);
-      if (i >= 0) mockBoards[i] = kept; else mockBoards.push(kept);
-      return structuredClone(kept);
-    },
+    boards: async () => { allBoards().forEach(mockSeenAdd); return structuredClone(allBoards()).sort((a, b) => (a.updated < b.updated ? 1 : -1)); },
+    // Merged as the PC merges a save with a change made since (src/main/boards.js, board-merge.js).
+    saveBoard: async (b) => mockSaveBoard(b),
     deleteBoard: async (id) => { mockBoards = allBoards().filter((x) => x.id !== id); return { ok: true }; },
     // The blocker (blocklists.js, blocker.js), kept for this visit: one list to start with (?blocker=none: none yet).
     blocker: (() => {
@@ -1066,7 +1091,7 @@
     removeLocalCalendar: async () => snapshot(),
     open: async () => {},
     copy: async () => {},
-    onChanged: () => {},
+    onChanged: (fn) => { mockChanged.add(fn); },
     // A pretend update, so the popup and its progress bar can be seen in the preview.
     checkUpdate: async () => ({ ...update }),
     installUpdate: async () => {

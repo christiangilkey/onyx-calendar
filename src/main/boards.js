@@ -6,6 +6,7 @@
 // board once it reaches the PC.
 
 const store = require('./store');
+const M = require('../renderer/board-merge');
 
 // An optional step is a step you might do: each time, you run it, skip it this time, or drop it (`choice`).
 // A link is a web page (opened in the browser); an image and a video show a file on this PC on the card itself.
@@ -103,9 +104,35 @@ function cleanStrokes(list) {
   return out;
 }
 
+// The copies of each board handed out lately, by their `updated` stamp, so a save made from one of them can be
+// merged with whatever changed since (board-merge.js). Kept in memory only: a copy from before Onyx started has
+// no base, and its save keeps everything on the board kept (see merge).
+const SEEN = new Map(); // board id -> Map(updated -> copy)
+const SEEN_PER_BOARD = 30;
+function remember(b) {
+  if (!b?.id || !b.updated) return;
+  let m = SEEN.get(b.id);
+  if (!m) SEEN.set(b.id, (m = new Map()));
+  if (m.has(b.updated)) return;
+  m.set(b.updated, structuredClone(b));
+  while (m.size > SEEN_PER_BOARD) m.delete(m.keys().next().value);
+}
+/** The copy of a board stamped `updated`, if it was handed out (or kept) since Onyx started. */
+const seen = (id, updated) => (updated ? SEEN.get(id)?.get(updated) || null : null);
+
 /** Every board, the one changed last first. */
 function boards() {
-  return [...list()].sort((a, b) => (a.updated < b.updated ? 1 : -1));
+  const all = [...list()].sort((a, b) => (a.updated < b.updated ? 1 : -1));
+  for (const b of all) remember(b);
+  return all;
+}
+
+/** A stamp later than the board's last one (two saves in one millisecond still get two). */
+function stamp(prev) {
+  let t = Date.now();
+  const p = Date.parse(prev || '');
+  if (Number.isFinite(p) && t <= p) t = p + 1;
+  return new Date(t).toISOString();
 }
 
 /** Saves a board (made or changed in the app, whose id it keeps). */
@@ -120,8 +147,17 @@ function save(board) {
   const all = list();
   const i = all.findIndex((b) => b.id === board.id);
   if (i < 0 && all.length >= MAX_BOARDS) throw new Error(`That's the most boards (${MAX_BOARDS}). Delete one to make another.`);
-  const kept = clean({ ...(i >= 0 ? { created: all[i].created } : {}), ...board });
+  if (i < 0) SEEN.delete(board.id); // a new board (or one made again with the same id): no old copies to go by
+  // Changed here since the copy this save was made from (a chat, the phone, another save): both kept.
+  let mine = board;
+  if (i >= 0 && board.updated !== all[i].updated) {
+    remember(all[i]);
+    mine = M.merge(seen(board.id, board.updated), board, all[i]);
+  }
+  const kept = clean({ ...(i >= 0 ? { created: all[i].created } : {}), ...mine });
+  kept.updated = stamp(i >= 0 ? all[i].updated : '');
   if (i >= 0) all[i] = kept; else all.push(kept);
+  remember(kept);
   store.save();
   return kept;
 }
@@ -129,10 +165,11 @@ function save(board) {
 function remove(id) {
   const all = list();
   const i = all.findIndex((b) => b.id === id);
+  SEEN.delete(id);
   if (i < 0) return { ok: true };
   all.splice(i, 1);
   store.save();
   return { ok: true };
 }
 
-module.exports = { boards, save, remove, clean, cleanStrokes, webUrl, mediaPath, ext, KINDS, MEDIA, IMAGE_EXT, VIDEO_EXT, CHOICES, MAX_NODES, MAX_LINKS, MAX_STROKES, MAX_INK_PTS, MAX_NOTES, MAX_TITLE };
+module.exports = { boards, seen, save, remove, clean, cleanStrokes, webUrl, mediaPath, ext, KINDS, MEDIA, IMAGE_EXT, VIDEO_EXT, CHOICES, MAX_NODES, MAX_LINKS, MAX_STROKES, MAX_INK_PTS, MAX_NOTES, MAX_TITLE };
